@@ -2244,7 +2244,15 @@ fn form_frame(ui: &mut Ui, add: impl FnOnce(&mut Ui)) {
 }
 
 /// A text field with a label above it.
-fn labelled_field(ui: &mut Ui, label: &str, text: &mut String, password: bool) -> egui::Response {
+/// How a text field shows what the user types.
+#[derive(Clone, Copy, PartialEq, Eq)]
+enum FieldKind {
+    Plain,
+    /// The text shows as dots, for a password.
+    Hidden,
+}
+
+fn labelled_field(ui: &mut Ui, label: &str, text: &mut String, kind: FieldKind) -> egui::Response {
     let t = Tokens::of(ui);
     let id = ui
         .label(
@@ -2257,7 +2265,7 @@ fn labelled_field(ui: &mut Ui, label: &str, text: &mut String, password: bool) -
     ui.add_sized(
         vec2(width, 32.0),
         egui::TextEdit::singleline(text)
-            .password(password)
+            .password(kind == FieldKind::Hidden)
             .align(Align2::LEFT_CENTER),
     )
     .labelled_by(id)
@@ -2346,13 +2354,13 @@ fn password_form(app: &mut App, ui: &mut Ui) {
         ui.add_space(2.0);
         let mut enter = false;
         if !again {
-            let user = labelled_field(ui, user_label, &mut form.user, false);
+            let user = labelled_field(ui, user_label, &mut form.user, FieldKind::Plain);
             enter |= user.lost_focus() && ui.input(|i| i.key_pressed(egui::Key::Enter));
         }
-        let password = labelled_field(ui, "Password", &mut form.password, true);
+        let password = labelled_field(ui, "Password", &mut form.password, FieldKind::Hidden);
         enter |= password.lost_focus() && ui.input(|i| i.key_pressed(egui::Key::Enter));
         if let Some((_, code_label)) = code_option {
-            let code = labelled_field(ui, code_label, &mut form.code, false);
+            let code = labelled_field(ui, code_label, &mut form.code, FieldKind::Plain);
             enter |= code.lost_focus() && ui.input(|i| i.key_pressed(egui::Key::Enter));
         }
         let ready = (again || !form.user.trim().is_empty()) && !form.password.is_empty();
@@ -2400,7 +2408,7 @@ fn sign_in_question(app: &mut App, ui: &mut Ui, name: &str, help: &str, error: &
                     .color(t.danger),
             );
         }
-        let field = labelled_field(ui, "Answer", &mut app.sign_in_answer, false);
+        let field = labelled_field(ui, "Answer", &mut app.sign_in_answer, FieldKind::Plain);
         let ready = !app.sign_in_answer.trim().is_empty();
         let enter = field.lost_focus() && ui.input(|i| i.key_pressed(egui::Key::Enter));
         ui.add_space(2.0);
