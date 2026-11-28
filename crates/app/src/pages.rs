@@ -696,6 +696,10 @@ fn activity_row(ui: &mut Ui, entry: &Entry, names: &HashMap<String, String>) {
             t.text_dim,
             "Deleted online (deleted on this computer)",
         ),
+        EntryKind::File(ChangeKind::FolderCreated) => {
+            (icons::FOLDER_PLUS, t.accent, "Folder created online")
+        }
+        EntryKind::File(ChangeKind::Renamed) => (icons::PENCIL, t.accent, "Renamed or moved"),
     };
     let account = entry
         .account

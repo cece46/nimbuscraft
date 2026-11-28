@@ -275,3 +275,5 @@
 ["ACCOUNTS", "COMPTES", "CUENTAS", "KONTEN", "账户", "계정"]
 [" GB", " Go", " GB", " GB", " GB", " GB"]
 ["@{0} of {1}", "{0} sur {1}", "{0} de {1}", "{0} von {1}", "{0} / {1}", "{0} / {1}"]
+["Folder created online", "Dossier créé en ligne", "Carpeta creada en línea", "Ordner online erstellt", "已在线创建文件夹", "온라인에 폴더 생성됨"]
+["Renamed or moved", "Renommé ou déplacé", "Renombrado o movido", "Umbenannt oder verschoben", "已重命名或移动", "이름 변경 또는 이동됨"]

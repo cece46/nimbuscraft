@@ -112,6 +112,111 @@ pub fn mount_transfers(
     (out, latest)
 }
 
+/// A change in a mount that `core/transferred` does not show: rclone writes
+/// it only in its log, at the DEBUG level. `path` is relative to the mount.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub enum VfsOp {
+    Mkdir(String),
+    Rename { from: String, to: String },
+    Remove(String),
+}
+
+impl VfsOp {
+    pub fn path(&self) -> &str {
+        match self {
+            VfsOp::Mkdir(p) | VfsOp::Remove(p) => p,
+            VfsOp::Rename { to, .. } => to,
+        }
+    }
+}
+
+/// Reads the folder operations of the VFS in rclone log lines:
+///
+/// ```text
+/// 2026/11/28 20:43:11 DEBUG : /: Mkdir: name="newdir"
+/// 2026/11/28 20:43:11 DEBUG : docs/: Rename: oldName="a", newName="b", newDir=docs/
+/// 2026/11/28 20:43:11 DEBUG : docs/: Remove: name="old.txt"
+/// ```
+///
+/// The object before the colon is the folder ("/" is the root). Temporary
+/// files of editors and system files are not included.
+pub fn parse_vfs_ops(log: &str) -> Vec<VfsOp> {
+    let mut out = Vec::new();
+    for line in log.lines() {
+        let Some((_, rest)) = line.split_once(" DEBUG : ") else {
+            continue;
+        };
+        let op = if let Some((dir, args)) = rest.split_once("/: Mkdir: name=") {
+            quoted(args).map(|(name, _)| VfsOp::Mkdir(join(dir, &name)))
+        } else if let Some((dir, args)) = rest.split_once("/: Remove: name=") {
+            quoted(args).map(|(name, _)| VfsOp::Remove(join(dir, &name)))
+        } else if let Some((dir, args)) = rest.split_once("/: Rename: oldName=") {
+            (|| {
+                let (old, after) = quoted(args)?;
+                let after = after.strip_prefix(", newName=")?;
+                let (new, after) = quoted(after)?;
+                let new_dir = after.strip_prefix(", newDir=")?.trim();
+                let new_dir = new_dir.strip_suffix('/').unwrap_or(new_dir);
+                Some(VfsOp::Rename {
+                    from: join(dir, &old),
+                    to: join(new_dir, &new),
+                })
+            })()
+        } else {
+            None
+        };
+        if let Some(op) = op
+            && !is_temporary(op.path())
+        {
+            out.push(op);
+        }
+    }
+    out
+}
+
+/// "docs" and "a.txt" as "docs/a.txt"; the root is "" (or "/" in the log).
+fn join(dir: &str, name: &str) -> String {
+    let dir = dir.trim_matches('/');
+    if dir.is_empty() {
+        name.to_string()
+    } else {
+        format!("{dir}/{name}")
+    }
+}
+
+/// A Go quoted string at the start of `s` ("a \"b\""), and the rest.
+fn quoted(s: &str) -> Option<(String, &str)> {
+    let s = s.strip_prefix('"')?;
+    let mut out = String::new();
+    let mut chars = s.char_indices();
+    while let Some((i, c)) = chars.next() {
+        match c {
+            '"' => return Some((out, &s[i + 1..])),
+            '\\' => match chars.next()?.1 {
+                'n' => out.push('\n'),
+                't' => out.push('\t'),
+                other => out.push(other),
+            },
+            c => out.push(c),
+        }
+    }
+    None
+}
+
+/// Files that programs make and delete while they save: they are noise
+/// in the Activity page.
+fn is_temporary(path: &str) -> bool {
+    let name = path.rsplit('/').next().unwrap_or(path);
+    crate::snapshot::is_junk(name)
+        || name.starts_with(".goutputstream")
+        || name.starts_with(".#")
+        || name.ends_with('~')
+        || name.ends_with(".swp")
+        || name.ends_with(".tmp")
+        || name.ends_with(".part")
+        || name.ends_with(".crdownload")
+}
+
 /// The number of changed files that wait to go to the cloud, from
 /// `vfs/stats`.
 pub fn pending_uploads(stats: &Value) -> u64 {
@@ -234,6 +339,35 @@ mod tests {
             ]
         );
         assert_eq!(latest.as_deref(), Some("2026-01-01T10:00:02Z"));
+    }
+
+    #[test]
+    fn vfs_ops_come_from_debug_lines() {
+        let log = "\
+2026/11/28 20:43:11 DEBUG : /: Mkdir: name=\"newdir\"
+2026/11/28 20:43:11 DEBUG : Added virtual directory entry vAddDir: \"newdir\"
+2026/11/28 20:43:11 DEBUG : /: Rename: oldName=\"newdir\", newName=\"renamed\", newDir=/
+2026/11/28 20:43:12 DEBUG : renamed/: Rename: oldName=\"a \\\"b\\\".txt\", newName=\"c.txt\", newDir=docs/x/
+2026/11/28 20:43:12 DEBUG : h.txt: Remove: 
+2026/11/28 20:43:12 DEBUG : docs/: Remove: name=\"h.txt\"
+2026/11/28 20:43:12 DEBUG : docs/: Remove: name=\".~lock.h.odt#\"
+2026/11/28 20:43:12 INFO  : f.txt: Moved (server-side) to: h.txt
+";
+        assert_eq!(
+            parse_vfs_ops(log),
+            vec![
+                VfsOp::Mkdir("newdir".into()),
+                VfsOp::Rename {
+                    from: "newdir".into(),
+                    to: "renamed".into()
+                },
+                VfsOp::Rename {
+                    from: "renamed/a \"b\".txt".into(),
+                    to: "docs/x/c.txt".into()
+                },
+                VfsOp::Remove("docs/h.txt".into()),
+            ]
+        );
     }
 
     #[test]

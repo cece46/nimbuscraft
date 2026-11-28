@@ -400,6 +400,14 @@ struct Engine {
     /// page shows (`report_mount_transfers`).
     /// None until the first check: older transfers are not new.
     mount_seen: Option<String>,
+    /// True while rclone logs at the DEBUG level, for the folder operations
+    /// of the mounts (`mount::parse_vfs_ops`). None after a start of rclone.
+    vfs_log: Option<bool>,
+    /// Where the next read of the rclone log starts.
+    log_offset: u64,
+    /// The names in the root of each mount at the last check. A deletion
+    /// in the root leaves no path to find the account (`mount_of`).
+    mount_roots: HashMap<String, HashSet<String>>,
     /// The sign-in that runs. Only one runs at a time.
     signing_in: Option<SignInRun>,
     /// When rclone stopped by itself, in the last `RCLONE_EXIT_WINDOW`.
@@ -498,6 +506,9 @@ impl Engine {
             switching: None,
             mount_failed: HashMap::new(),
             mount_seen: None,
+            vfs_log: None,
+            mount_roots: HashMap::new(),
+            log_offset: fs::metadata(Settings::log_file()).map_or(0, |m| m.len()),
             signing_in: None,
             rclone_exits: Vec::new(),
             update_wanted: crate::update::wanted(),
@@ -1531,6 +1542,7 @@ impl Engine {
                     r.last_sync = None;
                 }
                 self.mount_failed.clear();
+                self.vfs_log = None;
                 self.ensure_mounts();
             }
             Err(e) => self.emit.send(Event::Fatal(format!("{e:#}"))),
@@ -2322,9 +2334,11 @@ impl Engine {
             .filter(|a| a.is_on_demand())
             .map(|a| a.id.clone())
             .collect();
+        self.set_vfs_log(!ids.is_empty());
         if ids.is_empty() {
             return;
         }
+        self.report_vfs_ops();
         let Ok(v) = self.rc.call("core/transferred", json!({})) else {
             return;
         };
@@ -2353,6 +2367,126 @@ impl Engine {
                 });
             }
         }
+    }
+
+    /// Turns the DEBUG level of the rclone log on or off. rclone writes the
+    /// folder operations of a mount (mkdir, rename, remove) only at DEBUG.
+    fn set_vfs_log(&mut self, on: bool) {
+        if self.vfs_log == Some(on) {
+            return;
+        }
+        let level = if on { "DEBUG" } else { "INFO" };
+        if self
+            .rc
+            .call("options/set", json!({ "main": { "LogLevel": level } }))
+            .is_ok()
+        {
+            self.vfs_log = Some(on);
+        }
+    }
+
+    /// Reads the new lines of the rclone log, and sends the folder
+    /// operations of the mounts to the Activity page.
+    fn report_vfs_ops(&mut self) {
+        use std::io::{Read, Seek, SeekFrom};
+        let path = Settings::log_file();
+        let Ok(mut file) = fs::File::open(&path) else {
+            return;
+        };
+        let len = file.metadata().map_or(0, |m| m.len());
+        if len < self.log_offset {
+            // rclone rotated the log: the new file starts at 0.
+            self.log_offset = 0;
+        }
+        if len == self.log_offset || file.seek(SeekFrom::Start(self.log_offset)).is_err() {
+            return;
+        }
+        let mut data = Vec::new();
+        // At most 4 MB at a time; a cut line at the end is read next time.
+        let _ = file.by_ref().take(4 << 20).read_to_end(&mut data);
+        let end = data.iter().rposition(|b| *b == b'\n').map_or(0, |i| i + 1);
+        self.log_offset += end as u64;
+        let text = String::from_utf8_lossy(&data[..end]);
+        let mut changes: HashMap<String, Vec<FileChange>> = HashMap::new();
+        for op in mount::parse_vfs_ops(&text) {
+            let Some(id) = self.mount_of(&op) else {
+                continue;
+            };
+            let change = match op {
+                mount::VfsOp::Mkdir(path) => FileChange {
+                    kind: ChangeKind::FolderCreated,
+                    path,
+                },
+                mount::VfsOp::Rename { to, .. } => FileChange {
+                    kind: ChangeKind::Renamed,
+                    path: to,
+                },
+                mount::VfsOp::Remove(path) => FileChange {
+                    kind: ChangeKind::DeletedOnline,
+                    path,
+                },
+            };
+            changes.entry(id).or_default().push(change);
+        }
+        for (account, changes) in changes {
+            self.emit.send(Event::FilesChanged { account, changes });
+        }
+        // The roots now, for the deletions of the next check.
+        let mounted = self.mounted();
+        self.mount_roots = self
+            .settings
+            .accounts
+            .iter()
+            .filter(|a| a.is_on_demand() && mounted.contains(&a.local_dir))
+            .map(|a| {
+                let names = fs::read_dir(&a.local_dir)
+                    .map(|d| {
+                        d.flatten()
+                            .filter_map(|e| e.file_name().into_string().ok())
+                            .collect()
+                    })
+                    .unwrap_or_default();
+                (a.id.clone(), names)
+            })
+            .collect();
+    }
+
+    /// The account on demand of a folder operation. The log does not name
+    /// the mount, so NimbusCraft looks where the path is now: the new path
+    /// (mkdir, rename), else its folder. None when more than one mount fits,
+    /// for example a deletion in the root.
+    fn mount_of(&self, op: &mount::VfsOp) -> Option<String> {
+        let mounts: Vec<&Account> = self
+            .settings
+            .accounts
+            .iter()
+            .filter(|a| a.is_on_demand())
+            .collect();
+        if let [only] = mounts.as_slice() {
+            return Some(only.id.clone());
+        }
+        let only = |test: &dyn Fn(&Account) -> bool| {
+            let found: Vec<&&Account> = mounts.iter().filter(|a| test(a)).collect();
+            match found.as_slice() {
+                [one] => Some(one.id.clone()),
+                _ => None,
+            }
+        };
+        let path = op.path();
+        let parent = path.rsplit_once('/').map_or("", |(dir, _)| dir);
+        if !matches!(op, mount::VfsOp::Remove(_))
+            && let Some(id) = only(&|a| a.local_dir.join(path).exists())
+        {
+            return Some(id);
+        }
+        if parent.is_empty() {
+            return only(&|a| {
+                self.mount_roots
+                    .get(&a.id)
+                    .is_some_and(|names| names.contains(path))
+            });
+        }
+        only(&|a| a.local_dir.join(parent).is_dir())
     }
 
     /// Unmounts all accounts before rclone stops. A folder in use cannot

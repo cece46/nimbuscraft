@@ -40,6 +40,12 @@ pub enum ChangeKind {
     /// A file changed on both sides. Bisync keeps the newer version under
     /// the old name, and this copy with the other version (on both sides).
     Conflict,
+    /// A folder made on this computer in an account on demand: it is online
+    /// at once.
+    FolderCreated,
+    /// A file or folder renamed or moved in an account on demand. The path
+    /// is the new path.
+    Renamed,
 }
 
 #[derive(Clone, Debug, PartialEq, Eq)]

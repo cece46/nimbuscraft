@@ -146,7 +146,7 @@ fn windows_resources() {
     res.set_icon("assets/NimbusCraft.ico")
         .set("ProductName", "NimbusCraft")
         .set("FileDescription", "NimbusCraft")
-        .set("CompanyName", "Fabrizio Balliano")
+        .set("CompanyName", "cece46")
         .set("LegalCopyright", "MIT or Apache-2.0");
     if let Err(e) = res.compile() {
         panic!("cannot embed the icon and the version of NimbusCraft.exe: {e}");

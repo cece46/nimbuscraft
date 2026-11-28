@@ -172,10 +172,11 @@ mod imp {
                 #[cfg(not(target_os = "macos"))]
                 let _ = self.icon.set_icon(Some(icon_for(state)));
             }
-            self.status.set_text(text);
+            let shown = crate::i18n::tr(text);
+            self.status.set_text(&shown);
             let _ = self
                 .icon
-                .set_tooltip(Some(format!("NimbusCraft – {}", crate::i18n::tr(&text))));
+                .set_tooltip(Some(format!("NimbusCraft – {shown}")));
             self.shown = Some((state, text.to_string()));
         }
     }
@@ -291,7 +292,7 @@ mod imp {
             tx,
             ctx,
             icon: icon_for(TrayState::Idle),
-            status: "Starting…".into(),
+            status: crate::i18n::tr("Starting…"),
         };
         // A Flatpak cannot own the D-Bus name `org.kde.StatusNotifierItem-*`.
         // Without a StatusNotifierWatcher, spawn returns an error.
@@ -319,7 +320,7 @@ mod imp {
                 .as_ref()
                 .is_none_or(|(s, _)| *s != state)
                 .then(|| icon_for(state));
-            let status = text.to_string();
+            let status = crate::i18n::tr(text);
             // ksni compares the properties after the update and tells the panel.
             self.handle.update(move |item| {
                 if let Some(icon) = icon {

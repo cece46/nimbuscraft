@@ -224,6 +224,10 @@ impl Rclone {
             .arg("--log-file")
             .arg(log_file)
             .arg("--log-level=INFO")
+            // The engine sets DEBUG while an account is on demand
+            // (`Engine::set_vfs_log`), so the log rotates.
+            .arg("--log-file-max-size=10M")
+            .arg("--log-file-max-backups=2")
             // The cache of the accounts on demand (mount.rs).
             .arg("--cache-dir")
             .arg(crate::settings::Settings::cache_dir())
