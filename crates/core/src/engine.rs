@@ -84,6 +84,15 @@ pub enum Command {
         account: String,
         gb: u64,
     },
+    /// Moves an account to position `to` in the sidebar (0 is the top).
+    MoveAccount {
+        account: String,
+        to: usize,
+    },
+    /// Asks GitHub for a new version now (the About page).
+    CheckUpdate,
+    /// Installs this update now (`update::install`), or reports why not.
+    InstallUpdate(crate::update::Update),
     /// Syncs all accounts now, one after the other.
     SyncNow,
     /// Reads the used and total storage of all accounts.
@@ -126,6 +135,7 @@ pub struct Prefs {
     pub download_blocked_files: bool,
     pub start_at_login: bool,
     pub check_updates: bool,
+    pub auto_update: bool,
 }
 
 impl Prefs {
@@ -135,6 +145,7 @@ impl Prefs {
             download_blocked_files: s.download_blocked_files,
             start_at_login: s.start_at_login,
             check_updates: s.check_updates,
+            auto_update: s.auto_update,
         }
     }
 }
@@ -197,6 +208,13 @@ pub enum Event {
     },
     /// A newer release of NimbusCraft exists (`update::check`).
     UpdateAvailable(crate::update::Update),
+    /// NimbusCraft installed a newer release (`update::install`). It starts
+    /// at the next start of the app.
+    UpdateInstalled(crate::update::Update),
+    /// A check found no newer release.
+    UpToDate,
+    /// A check or an install failed.
+    UpdateFailed(String),
 }
 
 pub type Notify = Arc<dyn Fn() + Send + Sync>;
@@ -376,6 +394,10 @@ struct Engine {
     /// The last failed mount of each account. `ensure_mounts` tries again
     /// after `MOUNT_RETRY`.
     mount_failed: HashMap<String, Instant>,
+    /// The completion time of the last mount transfer that the Activity
+    /// page shows (`report_mount_transfers`).
+    /// None until the first check: older transfers are not new.
+    mount_seen: Option<String>,
     /// The sign-in that runs. Only one runs at a time.
     signing_in: Option<SignInRun>,
     /// When rclone stopped by itself, in the last `RCLONE_EXIT_WINDOW`.
@@ -473,6 +495,7 @@ impl Engine {
             removing: None,
             switching: None,
             mount_failed: HashMap::new(),
+            mount_seen: None,
             signing_in: None,
             rclone_exits: Vec::new(),
             update_wanted: crate::update::wanted(),
@@ -522,6 +545,7 @@ impl Engine {
         if let Some(sync) = &self.sync {
             let _ = self.rc.call("job/stop", json!({ "jobid": sync.job }));
         }
+        self.release_mounts();
         // Dropping `self.rc` stops rclone.
     }
 
@@ -585,6 +609,19 @@ impl Engine {
             Command::SetMode { account, mode } => self.report(|s| s.set_mode(&account, mode)),
             Command::SetCacheSize { account, gb } => {
                 self.report(|s| s.set_cache_size(&account, gb))
+            }
+            Command::MoveAccount { account, to } => {
+                if self.settings.move_account(&account, to) {
+                    self.save();
+                }
+            }
+            Command::CheckUpdate => {
+                self.last_update_check = Some(Instant::now());
+                self.spawn_update_check(true, false);
+            }
+            Command::InstallUpdate(update) => {
+                let emit = self.emit.clone();
+                thread::spawn(move || install_update(&emit, update));
             }
             Command::SyncNow => {
                 for r in self.runtimes.values_mut() {
@@ -1307,6 +1344,7 @@ impl Engine {
             self.last_update_check = None;
         }
         self.settings.check_updates = p.check_updates;
+        self.settings.auto_update = p.auto_update;
         if self.settings.download_blocked_files != p.download_blocked_files {
             // The filter rules change too, so the next syncs are resyncs.
             // Turned on, they download the blocked files.
@@ -1374,11 +1412,23 @@ impl Engine {
             return;
         }
         self.last_update_check = Some(Instant::now());
+        self.spawn_update_check(false, self.settings.auto_update);
+    }
+
+    /// Asks GitHub for a new version on a thread of its own. `report`
+    /// sends the result also when there is no update or the check fails
+    /// (a check of the user). With `install`, a new version installs at
+    /// once where it can (`update::can_install`).
+    fn spawn_update_check(&self, report: bool, install: bool) {
         let emit = self.emit.clone();
-        thread::spawn(move || {
-            if let Ok(Some(update)) = crate::update::check() {
-                emit.send(Event::UpdateAvailable(update));
+        thread::spawn(move || match crate::update::check() {
+            Ok(Some(update)) if install && crate::update::can_install() => {
+                install_update(&emit, update)
             }
+            Ok(Some(update)) => emit.send(Event::UpdateAvailable(update)),
+            Ok(None) if report => emit.send(Event::UpToDate),
+            Err(e) if report => emit.send(Event::UpdateFailed(format!("{e:#}"))),
+            _ => {}
         });
     }
 
@@ -1463,6 +1513,7 @@ impl Engine {
     /// while no sync runs.
     fn restart_rclone(&mut self) {
         self.restart_rclone = false;
+        self.release_mounts();
         self.rc.stop();
         match Rclone::start(
             &self.binary,
@@ -1591,6 +1642,7 @@ impl Engine {
         if !self.restart_rclone && self.last_mount_check.elapsed() >= Duration::from_secs(5) {
             self.last_mount_check = Instant::now();
             self.ensure_mounts();
+            self.report_mount_transfers();
         }
         if self.sync.is_some() {
             self.poll_job();
@@ -2257,6 +2309,58 @@ impl Engine {
         }
     }
 
+    /// Sends the files that the mounts downloaded or uploaded to the
+    /// Activity page.
+    fn report_mount_transfers(&mut self) {
+        let ids: Vec<String> = self
+            .settings
+            .accounts
+            .iter()
+            .filter(|a| a.is_on_demand())
+            .map(|a| a.id.clone())
+            .collect();
+        if ids.is_empty() {
+            return;
+        }
+        let Ok(v) = self.rc.call("core/transferred", json!({})) else {
+            return;
+        };
+        let first = self.mount_seen.is_none();
+        let seen = self.mount_seen.clone().unwrap_or_default();
+        let (files, latest) = mount::mount_transfers(&v, &seen, &ids);
+        if latest.is_some() || first {
+            self.mount_seen = Some(latest.unwrap_or(seen));
+        }
+        if first {
+            return;
+        }
+        for id in ids {
+            let changes: Vec<FileChange> = files
+                .iter()
+                .filter(|(a, _, _)| *a == id)
+                .map(|(_, kind, path)| FileChange {
+                    kind: *kind,
+                    path: path.clone(),
+                })
+                .collect();
+            if !changes.is_empty() {
+                self.emit.send(Event::FilesChanged {
+                    account: id,
+                    changes,
+                });
+            }
+        }
+    }
+
+    /// Unmounts all accounts before rclone stops. A folder in use cannot
+    /// unmount normally, so it is detached (`mount::detach`).
+    fn release_mounts(&mut self) {
+        let _ = self.rc.call("mount/unmountall", json!({}));
+        for a in self.settings.accounts.iter().filter(|a| a.is_on_demand()) {
+            mount::detach(&a.local_dir);
+        }
+    }
+
     fn mount(&mut self, a: &Account) -> Result<()> {
         check_local_dir(
             &a.local_dir,
@@ -2454,6 +2558,28 @@ impl Engine {
 }
 
 /// Moves a file or folder to the Trash (the Recycle Bin on Windows).
+/// Installs an update, and reports the result.
+fn install_update(emit: &Emitter, update: crate::update::Update) {
+    let Some(dir) = crate::update::install_dir() else {
+        emit.send(Event::UpdateFailed(
+            "This install cannot update itself. Download the new version from the release page."
+                .into(),
+        ));
+        emit.send(Event::UpdateAvailable(update));
+        return;
+    };
+    match crate::update::install(&update, &dir) {
+        Ok(()) => emit.send(Event::UpdateInstalled(update)),
+        Err(e) => {
+            emit.send(Event::UpdateFailed(format!(
+                "Cannot install NimbusCraft {}: {e:#}",
+                update.version
+            )));
+            emit.send(Event::UpdateAvailable(update));
+        }
+    }
+}
+
 fn move_to_trash(path: &Path) -> Result<()> {
     if cfg!(target_os = "linux") && crate::flatpak::is_sandboxed() {
         return crate::flatpak::trash(path);

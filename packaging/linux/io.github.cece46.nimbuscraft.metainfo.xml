@@ -81,6 +81,18 @@
     <control>keyboard</control>
   </supports>
   <releases>
+    <release version="0.12.0" date="2026-11-28">
+      <description>
+        <ul>
+          <li>First version of NimbusCraft, a fork of DriveCraft.</li>
+          <li>On demand mode for each account: all files show in the folder, and a file downloads when you open it. The cache size is yours to select.</li>
+          <li>The pCloud Crypto Folder and the OneDrive Personal Vault never sync or mount: rclone cannot read them.</li>
+          <li>Activity shows the files that an account on demand downloads or uploads.</li>
+          <li>About page with the version and an Update button. On Linux, NimbusCraft installs updates itself.</li>
+          <li>Drag the accounts in the sidebar to change their order.</li>
+        </ul>
+      </description>
+    </release>
     <release version="0.11.0" date="2026-11-20">
       <description>
         <ul>

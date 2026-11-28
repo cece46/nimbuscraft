@@ -9,9 +9,20 @@
 //! day. It sends no data about the user or the accounts, and NimbusCraft
 //! has no server: only GitHub sees the request, as for a visit to the
 //! release page.
+//!
+//! On Linux, NimbusCraft can also install the update itself (`install`,
+//! `Settings::auto_update`): it downloads the `tar.gz` of the release,
+//! checks its SHA-256 against the digest that GitHub gives, and replaces
+//! `nimbuscraft` and `rclone` in the install folder. The new version starts
+//! at the next start of the app.
 
-use std::path::Path;
+use std::fs;
+use std::io::Read;
+use std::path::{Path, PathBuf};
+use std::process::Command;
 use std::time::Duration;
+
+use sha2::{Digest, Sha256};
 
 use anyhow::{Context, Result, bail};
 use serde_json::Value;
@@ -28,6 +39,27 @@ pub struct Update {
     pub version: String,
     /// The release page.
     pub url: String,
+    /// The package for this computer, if the release has one with a
+    /// SHA-256 digest. Only Linux packages can install themselves.
+    pub package: Option<Package>,
+}
+
+/// One file of a release.
+#[derive(Debug, Clone, PartialEq)]
+pub struct Package {
+    pub url: String,
+    /// The SHA-256 of the file, in hexadecimal.
+    pub sha256: String,
+}
+
+/// The name of the package of this computer in a release, for example
+/// "linux-x64". None where NimbusCraft does not install itself.
+fn package_name() -> Option<&'static str> {
+    match (std::env::consts::OS, std::env::consts::ARCH) {
+        ("linux", "x86_64") => Some("linux-x64"),
+        ("linux", "aarch64") => Some("linux-arm64"),
+        _ => None,
+    }
 }
 
 /// True when this install must check for updates itself: no package
@@ -81,19 +113,132 @@ pub fn check() -> Result<Option<Update>> {
         bail!("GitHub answered with HTTP {status}");
     }
     let body: Value = resp.body_mut().read_json()?;
-    Ok(newer(&body, CURRENT))
+    Ok(newer(&body, CURRENT, package_name()))
 }
 
-/// The release in `body` if it is newer than `current`.
-fn newer(body: &Value, current: &str) -> Option<Update> {
+/// The agent for the downloads: GitHub sends the files with a redirect.
+fn agent(timeout: Duration) -> ureq::Agent {
+    ureq::Agent::config_builder()
+        .http_status_as_error(false)
+        .timeout_global(Some(timeout))
+        .build()
+        .into()
+}
+
+/// The folder of this install, if NimbusCraft can replace its files:
+/// the folder of the executable, with the bundled rclone, and writable.
+pub fn install_dir() -> Option<PathBuf> {
+    package_name()?;
+    let exe = std::env::current_exe().ok()?;
+    let exe = exe.canonicalize().unwrap_or(exe);
+    let dir = exe.parent()?.to_path_buf();
+    let probe = dir.join(".nimbuscraft-write-test");
+    let writable = fs::write(&probe, b"").is_ok();
+    let _ = fs::remove_file(&probe);
+    (writable && dir.join("rclone").is_file() && dir.join("nimbuscraft").is_file()).then_some(dir)
+}
+
+/// True when this install can install updates itself. The answer is
+/// read once, because the UI asks at each frame.
+pub fn can_install() -> bool {
+    static CAN: std::sync::OnceLock<bool> = std::sync::OnceLock::new();
+    *CAN.get_or_init(|| wanted() && install_dir().is_some())
+}
+
+/// Downloads the package of `update`, checks its SHA-256, and replaces
+/// `nimbuscraft` and `rclone` in `dir`. The running app and rclone keep
+/// their old files until they stop. A failure changes nothing.
+pub fn install(update: &Update, dir: &Path) -> Result<()> {
+    let package = update
+        .package
+        .as_ref()
+        .context("the release has no package for this computer")?;
+    let work = dir.join(format!(".update-{}", update.version));
+    let _ = fs::remove_dir_all(&work);
+    fs::create_dir_all(&work)?;
+    let result = (|| {
+        let mut resp = agent(Duration::from_secs(600))
+            .get(&package.url)
+            .header("User-Agent", &format!("NimbusCraft/{CURRENT}"))
+            .call()
+            .context("no connection to GitHub")?;
+        let status = resp.status().as_u16();
+        if status != 200 {
+            bail!("GitHub answered with HTTP {status}");
+        }
+        let mut data = Vec::new();
+        resp.body_mut()
+            .with_config()
+            .limit(512 * 1024 * 1024)
+            .reader()
+            .read_to_end(&mut data)?;
+        let sum = hex(&Sha256::digest(&data));
+        if !sum.eq_ignore_ascii_case(&package.sha256) {
+            bail!("the download is damaged: its SHA-256 is not correct");
+        }
+        let archive = work.join("package.tar.gz");
+        fs::write(&archive, &data)?;
+        let ok = Command::new("tar")
+            .arg("-xzf")
+            .arg(&archive)
+            .arg("-C")
+            .arg(&work)
+            .status()
+            .context("cannot start tar")?
+            .success();
+        if !ok {
+            bail!("cannot extract the package");
+        }
+        let new = work.join("NimbusCraft");
+        for name in ["rclone", "nimbuscraft"] {
+            if !new.join(name).is_file() {
+                bail!("the package has no {name}");
+            }
+        }
+        // rename() replaces a file at once; a running program keeps the
+        // old file. rclone goes first: the old app works with a new rclone.
+        for name in ["rclone", "nimbuscraft"] {
+            fs::rename(new.join(name), dir.join(name))?;
+        }
+        Ok(())
+    })();
+    let _ = fs::remove_dir_all(&work);
+    result
+}
+
+fn hex(bytes: &[u8]) -> String {
+    bytes.iter().map(|b| format!("{b:02x}")).collect()
+}
+
+/// The release in `body` if it is newer than `current`, with the package
+/// `name` (for example "linux-x64") if the release has it.
+fn newer(body: &Value, current: &str, name: Option<&str>) -> Option<Update> {
     let tag = body["tag_name"].as_str()?;
     let version = tag.trim_start_matches('v');
-    (parse(version)? > parse(current)?).then(|| Update {
+    if parse(version)? <= parse(current)? {
+        return None;
+    }
+    let package = name.and_then(|name| {
+        let file = format!("NimbusCraft-{version}-{name}.tar.gz");
+        let asset = body["assets"]
+            .as_array()?
+            .iter()
+            .find(|a| a["name"].as_str() == Some(file.as_str()))?;
+        Some(Package {
+            url: asset["browser_download_url"].as_str()?.to_string(),
+            sha256: asset["digest"]
+                .as_str()?
+                .strip_prefix("sha256:")?
+                .to_string(),
+        })
+    });
+    Some(Update {
         version: version.to_string(),
         url: body["html_url"]
             .as_str()
             .unwrap_or("https://github.com/cece46/nimbuscraft/releases/latest")
             .to_string(),
+        package,
     })
 }
 
@@ -110,19 +255,46 @@ mod tests {
     use serde_json::json;
 
     #[test]
+    fn the_package_of_this_computer_comes_with_its_digest() {
+        let body = json!({
+            "tag_name": "v1.2.0",
+            "html_url": "https://x/r",
+            "assets": [
+                { "name": "NimbusCraft-1.2.0-linux-arm64.tar.gz",
+                  "browser_download_url": "https://x/arm", "digest": "sha256:bb" },
+                { "name": "NimbusCraft-1.2.0-linux-x64.tar.gz",
+                  "browser_download_url": "https://x/x64", "digest": "sha256:aa" },
+            ],
+        });
+        let u = newer(&body, "1.1.0", Some("linux-x64")).unwrap();
+        assert_eq!(
+            u.package,
+            Some(Package {
+                url: "https://x/x64".into(),
+                sha256: "aa".into()
+            })
+        );
+        assert_eq!(
+            newer(&body, "1.1.0", Some("macos-arm64")).unwrap().package,
+            None
+        );
+    }
+
+    #[test]
     fn only_a_newer_release_is_an_update() {
         let release = |tag: &str| json!({"tag_name": tag, "html_url": "https://x/r"});
         assert_eq!(
-            newer(&release("v0.10.0"), "0.9.0"),
+            newer(&release("v0.10.0"), "0.9.0", None),
             Some(Update {
                 version: "0.10.0".into(),
-                url: "https://x/r".into()
+                url: "https://x/r".into(),
+                package: None,
             })
         );
-        assert_eq!(newer(&release("v0.9.0"), "0.9.0"), None);
-        assert_eq!(newer(&release("v0.8.9"), "0.9.0"), None);
-        assert_eq!(newer(&release("v1.0.0-rc1"), "0.9.0"), None);
-        assert_eq!(newer(&json!({}), "0.9.0"), None);
+        assert_eq!(newer(&release("v0.9.0"), "0.9.0", None), None);
+        assert_eq!(newer(&release("v0.8.9"), "0.9.0", None), None);
+        assert_eq!(newer(&release("v1.0.0-rc1"), "0.9.0", None), None);
+        assert_eq!(newer(&json!({}), "0.9.0", None), None);
     }
 
     #[test]

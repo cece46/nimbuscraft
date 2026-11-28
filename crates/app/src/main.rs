@@ -112,9 +112,21 @@ enum Page {
     Overview,
     Activity,
     Settings,
+    /// The version, the updates, and the credits.
+    About,
     /// The page of one account, by its id.
     Account(String),
     AddAccount,
+}
+
+/// A check for updates or an install that the user started (About page).
+#[derive(Clone, Debug, PartialEq)]
+enum UpdateState {
+    Idle,
+    Checking,
+    UpToDate,
+    Installing,
+    Failed(String),
 }
 
 /// The tabs of an account page.
@@ -240,6 +252,14 @@ struct App {
     tray: Option<Tray>,
     tray_rx: Receiver<TrayAction>,
     quitting: bool,
+    /// Starts NimbusCraft again after the exit (to use an installed update).
+    restart: bool,
+    /// The account that the user drags in the sidebar.
+    dragging: Option<String>,
+    /// The update that NimbusCraft installed (`Event::UpdateInstalled`).
+    update_installed: Option<nimbuscraft_core::update::Update>,
+    /// The state of a check or an install that the user started.
+    update_state: UpdateState,
     /// True while the window is on screen. On macOS, NimbusCraft has a Dock
     /// icon only then. `dock_icon` is the state that macOS has now.
     window_visible: bool,
@@ -370,6 +390,10 @@ impl App {
             tray,
             tray_rx,
             quitting: false,
+            restart: false,
+            dragging: None,
+            update_installed: None,
+            update_state: UpdateState::Idle,
             window_visible: true,
             window_focused: false,
             focus_lost: None,
@@ -571,7 +595,30 @@ impl App {
                     self.new_folders.insert(account, names);
                 }
                 Event::Log { account, text } => self.add_activity(EntryKind::Info, account, text),
-                Event::UpdateAvailable(update) => self.update = Some(update),
+                Event::UpdateAvailable(update) => {
+                    self.update = Some(update);
+                    if !matches!(self.update_state, UpdateState::Failed(_)) {
+                        self.update_state = UpdateState::Idle;
+                    }
+                }
+                Event::UpToDate => self.update_state = UpdateState::UpToDate,
+                Event::UpdateFailed(text) => {
+                    self.add_activity(EntryKind::Error, None, text.clone());
+                    self.update_state = UpdateState::Failed(text);
+                }
+                Event::UpdateInstalled(update) => {
+                    self.add_activity(
+                        EntryKind::Info,
+                        None,
+                        format!(
+                            "NimbusCraft {} is installed. It starts at the next start of the app.",
+                            update.version
+                        ),
+                    );
+                    self.update_installed = Some(update);
+                    self.update = None;
+                    self.update_state = UpdateState::Idle;
+                }
                 Event::Error { account, text } => {
                     self.add_activity(EntryKind::Error, account, text);
                 }
@@ -855,6 +902,33 @@ impl eframe::App for App {
             gpu.confirm();
         }
         self.engine.shutdown();
+        if self.restart {
+            restart_after_exit();
+        }
+    }
+}
+
+/// Starts this executable again when this process has ended: a second
+/// instance that starts before stops at once (`instance.rs`).
+fn restart_after_exit() {
+    let Ok(exe) = std::env::current_exe() else {
+        return;
+    };
+    #[cfg(unix)]
+    {
+        let _ = std::process::Command::new("sh")
+            .arg("-c")
+            .arg("while kill -0 \"$0\" 2>/dev/null; do sleep 0.2; done; exec \"$1\"")
+            .arg(std::process::id().to_string())
+            .arg(&exe)
+            .stdin(std::process::Stdio::null())
+            .stdout(std::process::Stdio::null())
+            .stderr(std::process::Stdio::null())
+            .spawn();
+    }
+    #[cfg(not(unix))]
+    {
+        let _ = exe;
     }
 }
 
@@ -1287,6 +1361,14 @@ mod preview {
             });
             shoot("activity-syncing", busy, dark);
             shoot("settings", demo_app(Page::Settings), dark);
+            shoot("about", demo_app(Page::About), dark);
+            let mut about_update = demo_app(Page::About);
+            about_update.update = Some(nimbuscraft_core::update::Update {
+                version: "1.0.0".into(),
+                url: String::new(),
+                package: None,
+            });
+            shoot("about-update", about_update, dark);
             let mut welcome = demo_app(Page::Overview);
             if let Some(s) = &mut welcome.settings {
                 s.accounts.clear();
@@ -1316,8 +1398,16 @@ mod preview {
             update.update = Some(nimbuscraft_core::update::Update {
                 version: "1.0.0".into(),
                 url: "https://github.com/cece46/nimbuscraft/releases/latest".into(),
+                package: None,
             });
             shoot("overview-update", update, dark);
+            let mut installed = demo_synced(Page::Overview);
+            installed.update_installed = Some(nimbuscraft_core::update::Update {
+                version: "1.0.0".into(),
+                url: String::new(),
+                package: None,
+            });
+            shoot("overview-update-installed", installed, dark);
             shoot("account-sign-in", expired(personal()), dark);
             let mut browser = expired(personal());
             browser.sign_in = SignInStep::Browser {

@@ -25,6 +25,10 @@ pub struct Settings {
     /// Asks GitHub once a day for a new version, when no package manager
     /// updates NimbusCraft (`update::wanted`). On by default.
     pub check_updates: bool,
+    /// Installs a new version by itself, where it can (`update::install_dir`:
+    /// a Linux tar.gz in a writable folder). On by default. The new version
+    /// starts at the next start of the app.
+    pub auto_update: bool,
     /// The accounts, in the order of the sidebar.
     pub accounts: Vec<Account>,
 }
@@ -37,6 +41,7 @@ impl Default for Settings {
             download_blocked_files: false,
             start_at_login: true,
             check_updates: true,
+            auto_update: true,
             accounts: Vec::new(),
         }
     }
@@ -375,6 +380,21 @@ impl Settings {
         self.accounts.iter_mut().find(|a| a.id == id)
     }
 
+    /// Moves an account to position `to` (0 is the top; a larger value
+    /// is the end). Returns true when the order changed.
+    pub fn move_account(&mut self, id: &str, to: usize) -> bool {
+        let Some(from) = self.accounts.iter().position(|a| a.id == id) else {
+            return false;
+        };
+        let to = to.min(self.accounts.len() - 1);
+        if from == to {
+            return false;
+        }
+        let a = self.accounts.remove(from);
+        self.accounts.insert(to, a);
+        true
+    }
+
     /// The local folders of all accounts except `id`.
     pub fn other_account_dirs(&self, id: &str) -> Vec<PathBuf> {
         self.accounts
@@ -657,6 +677,24 @@ mod tests {
         assert_eq!(removed, vec!["Music".to_string()]);
         assert_eq!(s.pinned.iter().collect::<Vec<_>>(), vec!["Docs"]);
         assert!(s.needs_resync);
+    }
+
+    #[test]
+    fn move_account_changes_the_order() {
+        let mut s = Settings::default();
+        for id in ["a", "b", "c"] {
+            s.accounts.push(Account {
+                id: id.into(),
+                ..Account::default()
+            });
+        }
+        let order = |s: &Settings| s.accounts.iter().map(|a| a.id.clone()).collect::<Vec<_>>();
+        assert!(s.move_account("c", 0));
+        assert_eq!(order(&s), ["c", "a", "b"]);
+        assert!(s.move_account("c", 99));
+        assert_eq!(order(&s), ["a", "b", "c"]);
+        assert!(!s.move_account("a", 0));
+        assert!(!s.move_account("x", 0));
     }
 
     #[test]

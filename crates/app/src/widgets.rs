@@ -377,7 +377,8 @@ pub fn account_item(
 ) -> Response {
     let t = Tokens::of(ui);
     let height = if storage.is_some() { 54.0 } else { 36.0 };
-    let (rect, resp) = ui.allocate_exact_size(vec2(ui.available_width(), height), Sense::click());
+    let (rect, resp) =
+        ui.allocate_exact_size(vec2(ui.available_width(), height), Sense::click_and_drag());
     resp.widget_info(|| egui::WidgetInfo::selected(egui::Role::Button, true, selected, name));
     let bg = if selected {
         t.accent_soft

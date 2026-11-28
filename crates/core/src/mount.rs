@@ -64,6 +64,54 @@ pub fn listed_mounts(v: &Value) -> Vec<PathBuf> {
         .unwrap_or_default()
 }
 
+/// The transfers of the mounts in `core/transferred` that completed after
+/// `after` (an RFC 3339 time; the times of rclone sort as text). A mount
+/// transfers in the group "global_stats"; a bisync job has a group of its
+/// own. Returns the account id, the kind, and the path, and the latest time.
+pub fn mount_transfers(
+    v: &Value,
+    after: &str,
+    accounts: &[String],
+) -> (
+    Vec<(String, crate::snapshot::ChangeKind, String)>,
+    Option<String>,
+) {
+    use crate::snapshot::ChangeKind;
+    let mut out = Vec::new();
+    let mut latest: Option<String> = None;
+    for t in v["transferred"].as_array().into_iter().flatten() {
+        let done = t["completed_at"].as_str().unwrap_or("");
+        if t["group"].as_str() != Some("global_stats")
+            || done <= after
+            || !t["error"].as_str().unwrap_or("").is_empty()
+            || t["checked"].as_bool() == Some(true)
+        {
+            continue;
+        }
+        if latest.as_deref().is_none_or(|l| done > l) {
+            latest = Some(done.to_string());
+        }
+        let Some(name) = t["name"].as_str() else {
+            continue;
+        };
+        let remote = |key: &str| {
+            let fs = t[key].as_str()?;
+            accounts.iter().find(|id| fs == format!("{id}:")).cloned()
+        };
+        let entry = match (remote("srcFs"), remote("dstFs")) {
+            (Some(id), _) => (id, ChangeKind::Downloaded),
+            (None, Some(id)) => (id, ChangeKind::Uploaded),
+            _ => continue,
+        };
+        // The cache can read one file in more than one transfer.
+        let item = (entry.0, entry.1, name.to_string());
+        if !out.contains(&item) {
+            out.push(item);
+        }
+    }
+    (out, latest)
+}
+
 /// The number of changed files that wait to go to the cloud, from
 /// `vfs/stats`.
 pub fn pending_uploads(stats: &Value) -> u64 {
@@ -109,6 +157,14 @@ pub fn release_stale_mount(path: &Path) -> bool {
     })
 }
 
+/// Detaches a mount at once, also while a program uses the folder (Linux:
+/// `fusermount3 -uz`). `mount/unmountall` of rclone fails with "Device or
+/// resource busy" when a terminal or a file manager is open in the folder;
+/// then the mount would stay without its rclone.
+pub fn detach(path: &Path) {
+    release_stale_mount(path);
+}
+
 /// True when a folder does not exist or is empty: rclone mounts only on an
 /// empty folder.
 pub fn is_empty_dir(path: &Path) -> bool {
@@ -152,6 +208,32 @@ mod tests {
         assert!(listed_mounts(&json!({})).is_empty());
         let stats = json!({ "diskCache": { "uploadsInProgress": 1, "uploadsQueued": 2 } });
         assert_eq!(pending_uploads(&stats), 3);
+    }
+
+    #[test]
+    fn mount_transfers_are_new_files_of_the_mounts() {
+        use crate::snapshot::ChangeKind;
+        let v = json!({ "transferred": [
+            { "name": "a.pdf", "group": "global_stats", "srcFs": "pcloud:",
+              "completed_at": "2026-01-01T10:00:00Z", "error": "" },
+            { "name": "a.pdf", "group": "global_stats", "srcFs": "pcloud:",
+              "completed_at": "2026-01-01T10:00:01Z", "error": "" },
+            { "name": "b.txt", "group": "global_stats", "srcFs": "/cache", "dstFs": "pcloud:",
+              "completed_at": "2026-01-01T10:00:02Z", "error": "" },
+            { "name": "c.txt", "group": "job/3", "srcFs": "pcloud:",
+              "completed_at": "2026-01-01T10:00:03Z", "error": "" },
+            { "name": "old.txt", "group": "global_stats", "srcFs": "pcloud:",
+              "completed_at": "2025-01-01T10:00:00Z", "error": "" },
+        ]});
+        let (files, latest) = mount_transfers(&v, "2025-06-01", &["pcloud".to_string()]);
+        assert_eq!(
+            files,
+            vec![
+                ("pcloud".into(), ChangeKind::Downloaded, "a.pdf".into()),
+                ("pcloud".into(), ChangeKind::Uploaded, "b.txt".into()),
+            ]
+        );
+        assert_eq!(latest.as_deref(), Some("2026-01-01T10:00:02Z"));
     }
 
     #[test]

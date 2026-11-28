@@ -20,7 +20,8 @@ use crate::theme::{RADIUS, RADIUS_LG, Tokens, icon_font, medium, regular, semibo
 use crate::widgets::{self, card, card_title, list_card, page_header, primary, secondary};
 use crate::{
     AccountTab, App, Appearance, DirNode, Entry, EntryKind, Page, PasswordForm, SignOut, Status,
-    Syncing, Tree, dirs_home, file_manager_name, human_bytes, icons, open_in_file_manager,
+    Syncing, Tree, UpdateState, dirs_home, file_manager_name, human_bytes, icons,
+    open_in_file_manager,
 };
 
 // ---------------------------------------------------------------- layout
@@ -49,6 +50,7 @@ pub fn main_layout(app: &mut App, ui: &mut Ui) {
             Page::Overview => overview(app, ui),
             Page::Activity => activity(app, ui),
             Page::Settings => settings(app, ui),
+            Page::About => about(app, ui),
             Page::Account(id) => match app.account(&id).cloned() {
                 Some(account) => account_page(app, ui, &account),
                 None => overview(app, ui),
@@ -75,6 +77,7 @@ fn sidebar(app: &mut App, ui: &mut Ui) {
         (Page::Overview, icons::HOUSE, "Overview"),
         (Page::Activity, icons::ACTIVITY, "Activity"),
         (Page::Settings, icons::SETTINGS, "Settings"),
+        (Page::About, icons::INFO, "About"),
     ] {
         if widgets::nav_item(ui, icon, label, app.page == page).clicked() {
             app.page = page;
@@ -95,13 +98,65 @@ fn sidebar(app: &mut App, ui: &mut Ui) {
         .auto_shrink([false, true])
         .show(ui, |ui| {
             let accounts: Vec<Account> = app.accounts().to_vec();
-            for a in &accounts {
+            let last = accounts.len().saturating_sub(1);
+            let mut rows = Vec::new();
+            let mut moved = None;
+            for (i, a) in accounts.iter().enumerate() {
                 let dot = status_color(t, &app.account_status(&a.id));
                 let selected = app.page == Page::Account(a.id.clone());
                 let storage = app.storage.get(&a.id).copied();
-                if widgets::account_item(ui, &a.name, dot, storage, selected).clicked() {
+                let resp = widgets::account_item(ui, &a.name, dot, storage, selected);
+                if resp.clicked() {
                     app.page = Page::Account(a.id.clone());
                 }
+                if resp.drag_started() {
+                    app.dragging = Some(a.id.clone());
+                }
+                resp.context_menu(|ui| {
+                    if ui
+                        .add_enabled(i > 0, egui::Button::new("Move up"))
+                        .clicked()
+                    {
+                        moved = Some((a.id.clone(), i - 1));
+                        ui.close();
+                    }
+                    if ui
+                        .add_enabled(i < last, egui::Button::new("Move down"))
+                        .clicked()
+                    {
+                        moved = Some((a.id.clone(), i + 1));
+                        ui.close();
+                    }
+                });
+                rows.push(resp.rect);
+            }
+            // Drag an account to change the order. A line shows the new place.
+            if let Some(id) = app.dragging.clone() {
+                let pointer = ui.ctx().pointer_interact_pos();
+                let from = accounts.iter().position(|a| a.id == id);
+                let slot = pointer.map(|p| rows.iter().filter(|r| p.y > r.center().y).count());
+                if let (Some(from), Some(slot)) = (from, slot) {
+                    let y = match rows.get(slot) {
+                        Some(r) => r.top() - 1.0,
+                        None => rows.last().map_or(0.0, |r| r.bottom() + 1.0),
+                    };
+                    if let Some(r) = rows.first() {
+                        ui.painter()
+                            .hline(r.x_range(), y, Stroke::new(2.0, t.accent));
+                    }
+                    ui.ctx().set_cursor_icon(CursorIcon::Grabbing);
+                    if ui.input(|i| i.pointer.any_released()) {
+                        // The row leaves its place first, so a slot below it moves up.
+                        let to = if slot > from { slot - 1 } else { slot };
+                        moved = Some((id, to));
+                        app.dragging = None;
+                    }
+                } else {
+                    app.dragging = None;
+                }
+            }
+            if let Some((account, to)) = moved {
+                app.engine.send(Command::MoveAccount { account, to });
             }
             if widgets::nav_item(ui, icons::PLUS, "Add account", app.page == Page::AddAccount)
                 .clicked()
@@ -165,7 +220,7 @@ fn overview(app: &mut App, ui: &mut Ui) {
     ScrollArea::vertical().auto_shrink(false).show(ui, |ui| {
         status_card(app, ui, &status);
         ui.add_space(14.0);
-        if app.update.is_some() {
+        if app.update.is_some() || app.update_installed.is_some() {
             update_card(app, ui);
             ui.add_space(14.0);
         }
@@ -220,6 +275,33 @@ fn overview(app: &mut App, ui: &mut Ui) {
 /// A newer release of NimbusCraft. NimbusCraft does not install it itself:
 /// the user downloads it from the release page.
 fn update_card(app: &mut App, ui: &mut Ui) {
+    if let Some(installed) = app.update_installed.clone() {
+        card(ui, |ui| {
+            widgets::text_and_actions(
+                ui,
+                Align::Center,
+                |ui| {
+                    card_title(
+                        ui,
+                        icons::CIRCLE_CHECK,
+                        &format!("NimbusCraft {} is installed", installed.version),
+                        Some(
+                            "Restart NimbusCraft to use the new version. Your accounts and \
+                             settings stay.",
+                        ),
+                    );
+                },
+                |ui, ()| {
+                    if primary(ui, true, &format!("{}  Restart", icons::REFRESH)).clicked() {
+                        app.restart = true;
+                        app.quitting = true;
+                        ui.ctx().send_viewport_cmd(egui::ViewportCommand::Close);
+                    }
+                },
+            );
+        });
+        return;
+    }
     let Some(update) = app.update.clone() else {
         return;
     };
@@ -778,7 +860,6 @@ fn transfer_row(ui: &mut Ui, tr: &Transfer) {
 
 /// The settings of the app. The settings of an account are on its page.
 fn settings(app: &mut App, ui: &mut Ui) {
-    let t = Tokens::of(ui);
     page_header(
         ui,
         "Settings",
@@ -874,31 +955,6 @@ fn settings(app: &mut App, ui: &mut Ui) {
                     },
                 );
             }
-            widgets::separator(ui);
-            setting_row(
-                ui,
-                "Check for updates",
-                "Once a day, NimbusCraft asks GitHub for a new version. It sends no data about \
-                 you. Homebrew, Scoop, Flatpak, and the AUR update NimbusCraft themselves.",
-                |ui, _| {
-                    let (rect, _) = ui.allocate_exact_size(vec2(34.0, 20.0), Sense::hover());
-                    let on = s.check_updates;
-                    if widgets::toggle_at(
-                        ui,
-                        rect,
-                        Id::unique("check-updates"),
-                        on,
-                        true,
-                        "Check for updates",
-                    )
-                    .clicked()
-                    {
-                        let mut prefs = Prefs::from_settings(&s);
-                        prefs.check_updates = !on;
-                        app.engine.send(Command::UpdatePrefs(prefs));
-                    }
-                },
-            );
         });
         ui.add_space(14.0);
 
@@ -927,18 +983,177 @@ fn settings(app: &mut App, ui: &mut Ui) {
                 },
             );
         });
-        ui.add_space(10.0);
-        if let Some((version, _)) = &app.rclone {
-            ui.label(
-                RichText::new(format!(
-                    "NimbusCraft {} · bundled rclone {version}{}",
-                    env!("CARGO_PKG_VERSION"),
-                    app.gpu_name.map(|g| format!(" · {g}")).unwrap_or_default()
-                ))
-                .font(regular(11.5))
-                .color(t.text_faint),
+    });
+}
+
+/// The About page: the version, the updates, and the credits.
+fn about(app: &mut App, ui: &mut Ui) {
+    let t = Tokens::of(ui);
+    page_header(
+        ui,
+        "About",
+        "The version of NimbusCraft and its updates.",
+        |_| {},
+    );
+    let Some(s) = app.settings.clone() else {
+        return;
+    };
+    ScrollArea::vertical().auto_shrink(false).show(ui, |ui| {
+        card(ui, |ui| {
+            card_title(ui, icons::INFO, "Version", None);
+            ui.add_space(6.0);
+            let current = nimbuscraft_core::update::CURRENT;
+            let (title, text) = match (&app.update_installed, &app.update, &app.update_state) {
+                (Some(i), _, _) => (
+                    format!("NimbusCraft {} is installed", i.version),
+                    "Restart NimbusCraft to use the new version.".to_string(),
+                ),
+                (_, _, UpdateState::Installing) => (
+                    format!("NimbusCraft {current}"),
+                    "Installing the new version…".to_string(),
+                ),
+                (_, Some(u), _) => (
+                    format!("NimbusCraft {current}"),
+                    format!("Version {} is available.", u.version),
+                ),
+                (_, _, UpdateState::Checking) => (
+                    format!("NimbusCraft {current}"),
+                    "Checking for updates…".to_string(),
+                ),
+                (_, _, UpdateState::UpToDate) => (
+                    format!("NimbusCraft {current}"),
+                    "This is the latest version.".to_string(),
+                ),
+                (_, _, UpdateState::Failed(e)) => (format!("NimbusCraft {current}"), e.clone()),
+                _ => (
+                    format!("NimbusCraft {current}"),
+                    "Select Check now to look for a new version.".to_string(),
+                ),
+            };
+            widgets::text_and_actions(
+                ui,
+                Align::Center,
+                |ui| {
+                    widgets::setting_label(ui, &title, &text);
+                },
+                |ui, ()| {
+                    let busy = matches!(
+                        app.update_state,
+                        UpdateState::Checking | UpdateState::Installing
+                    );
+                    if app.update_installed.is_some() {
+                        if primary(ui, true, &format!("{}  Restart", icons::REFRESH)).clicked() {
+                            app.restart = true;
+                            app.quitting = true;
+                            ui.ctx().send_viewport_cmd(egui::ViewportCommand::Close);
+                        }
+                    } else if let Some(u) = app.update.clone() {
+                        if nimbuscraft_core::update::can_install() && u.package.is_some() {
+                            if primary(ui, !busy, &format!("{}  Update", icons::DOWNLOAD)).clicked()
+                            {
+                                app.update_state = UpdateState::Installing;
+                                app.engine.send(Command::InstallUpdate(u));
+                            }
+                        } else if primary(ui, true, &format!("{}  Download", icons::DOWNLOAD))
+                            .clicked()
+                        {
+                            crate::open_url(&u.url);
+                        }
+                    } else if secondary(ui, !busy, &format!("{}  Check now", icons::REFRESH))
+                        .clicked()
+                    {
+                        app.update_state = UpdateState::Checking;
+                        app.engine.send(Command::CheckUpdate);
+                    }
+                },
             );
-        }
+            ui.add_space(6.0);
+            if let Some((version, _)) = &app.rclone {
+                ui.label(
+                    RichText::new(format!(
+                        "Bundled rclone {version}{}",
+                        app.gpu_name.map(|g| format!(" · {g}")).unwrap_or_default()
+                    ))
+                    .font(regular(11.5))
+                    .color(t.text_faint),
+                );
+            }
+            ui.add_space(6.0);
+        });
+        ui.add_space(14.0);
+
+        card(ui, |ui| {
+            card_title(ui, icons::DOWNLOAD, "Updates", None);
+            ui.add_space(6.0);
+            setting_row(
+                ui,
+                "Check for updates",
+                "Once a day, NimbusCraft asks GitHub for a new version. It sends no data about \
+                 you. Homebrew, Scoop, Flatpak, and the AUR update NimbusCraft themselves.",
+                |ui, _| {
+                    let (rect, _) = ui.allocate_exact_size(vec2(34.0, 20.0), Sense::hover());
+                    let on = s.check_updates;
+                    if widgets::toggle_at(
+                        ui,
+                        rect,
+                        Id::unique("check-updates"),
+                        on,
+                        true,
+                        "Check for updates",
+                    )
+                    .clicked()
+                    {
+                        let mut prefs = Prefs::from_settings(&s);
+                        prefs.check_updates = !on;
+                        app.engine.send(Command::UpdatePrefs(prefs));
+                    }
+                },
+            );
+            if s.check_updates && nimbuscraft_core::update::can_install() {
+                widgets::separator(ui);
+                setting_row(
+                    ui,
+                    "Install updates automatically",
+                    "NimbusCraft downloads the new version, checks it, and installs it. \
+                     It starts at the next start of the app.",
+                    |ui, _| {
+                        let (rect, _) = ui.allocate_exact_size(vec2(34.0, 20.0), Sense::hover());
+                        let on = s.auto_update;
+                        if widgets::toggle_at(
+                            ui,
+                            rect,
+                            Id::unique("auto-update"),
+                            on,
+                            true,
+                            "Install updates automatically",
+                        )
+                        .clicked()
+                        {
+                            let mut prefs = Prefs::from_settings(&s);
+                            prefs.auto_update = !on;
+                            app.engine.send(Command::UpdatePrefs(prefs));
+                        }
+                    },
+                );
+            }
+        });
+        ui.add_space(14.0);
+
+        card(ui, |ui| {
+            card_title(ui, icons::EXTERNAL_LINK, "Project", None);
+            ui.add_space(6.0);
+            setting_row(
+                ui,
+                "Source code",
+                "NimbusCraft is open source, under the MIT or Apache 2.0 license. It is a fork \
+                 of DriveCraft by Fabrizio Balliano.",
+                |ui, _| {
+                    if secondary(ui, true, &format!("{}  GitHub", icons::EXTERNAL_LINK)).clicked() {
+                        crate::open_url("https://github.com/cece46/nimbuscraft");
+                    }
+                },
+            );
+        });
     });
 }
 
