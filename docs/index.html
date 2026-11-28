@@ -60,6 +60,9 @@ nav .links { display: flex; gap: 24px; margin-left: auto; font-size: 15px; }
 nav .links a { color: var(--dim); }
 nav .links a:hover { color: var(--text); text-decoration: none; }
 @media (max-width: 720px) { nav .links a:not(.gh) { display: none; } }
+.lang { font: inherit; font-size: 13px; font-weight: 600; color: var(--accent-text); background: #1d1a33; border: 1px solid #3b3566; border-radius: 8px; padding: 4px 10px; cursor: pointer; }
+.lang:hover { border-color: #5a4fb0; }
+nav .links { align-items: center; }
 
 /* ---------- hero ---------- */
 .hero { position: relative; padding: 96px 0 40px; text-align: center; isolation: isolate; }
@@ -222,11 +225,12 @@ footer a { color: var(--dim); }
   <div class="wrap">
     <a class="brand" href="#"><img src="icon.png" alt="">NimbusCraft</a>
     <div class="links">
-      <a href="#modes">Modes</a>
-      <a href="#features">Features</a>
-      <a href="#download">Download</a>
-      <a href="#faq">FAQ</a>
+      <a href="#modes" data-t="t65">Modes</a>
+      <a href="#features" data-t="t66">Features</a>
+      <a href="#download" data-t="t67">Download</a>
+      <a href="#faq" data-t="t68">FAQ</a>
       <a class="gh" href="https://github.com/cece46/nimbuscraft">GitHub</a>
+      <button class="lang" id="lang" type="button" aria-label="Language">FR</button>
     </div>
   </div>
 </nav>
@@ -235,8 +239,8 @@ footer a { color: var(--dim); }
   <div class="wrap">
     <img class="cloud-icon" src="icon.png" alt="NimbusCraft icon">
     <div class="eyebrow"><span class="dot"></span><span id="version">Open source · MIT or Apache 2.0</span></div>
-    <h1>Your clouds, <span class="grad">in one folder.</span></h1>
-    <p class="lead">A light, private, open source client for OneDrive, Dropbox, pCloud, iCloud Drive, MEGA, and more. Keep real copies — or see every file and download it only when you open it.</p>
+    <h1 data-t="t1">Your clouds, <span class="grad">in one folder.</span></h1>
+    <p class="lead" data-t="t2">A light, private, open source client for OneDrive, Dropbox, pCloud, iCloud Drive, MEGA, and more. Keep real copies — or see every file and download it only when you open it.</p>
     <div class="cta">
       <a class="btn primary" id="cta" href="https://github.com/cece46/nimbuscraft/releases/latest">
         <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 4v12M7 11l5 5 5-5M4 20h16"/></svg>
@@ -244,17 +248,17 @@ footer a { color: var(--dim); }
       </a>
       <a class="btn ghost" href="https://github.com/cece46/nimbuscraft">
         <svg viewBox="0 0 24 24" fill="currentColor"><path d="M12 .5a11.5 11.5 0 0 0-3.64 22.41c.58.1.79-.25.79-.56v-2c-3.2.7-3.88-1.37-3.88-1.37-.53-1.33-1.28-1.69-1.28-1.69-1.05-.71.08-.7.08-.7 1.16.08 1.77 1.19 1.77 1.19 1.03 1.77 2.7 1.26 3.36.96.1-.75.4-1.26.73-1.55-2.55-.29-5.24-1.28-5.24-5.68 0-1.25.45-2.28 1.19-3.08-.12-.29-.52-1.46.11-3.05 0 0 .97-.31 3.17 1.18a11 11 0 0 1 5.77 0c2.2-1.49 3.17-1.18 3.17-1.18.63 1.59.23 2.76.11 3.05.74.8 1.19 1.83 1.19 3.08 0 4.41-2.69 5.39-5.25 5.67.41.36.78 1.06.78 2.14v3.17c0 .31.21.67.8.56A11.5 11.5 0 0 0 12 .5Z"/></svg>
-        Source code
+        <span data-t="src">Source code</span>
       </a>
     </div>
-    <p class="meta">macOS · Windows · Linux &nbsp;·&nbsp; No account, no telemetry, no server.</p>
-    <div class="shot-hero reveal"><img src="site/overview-dark.png" alt="The NimbusCraft window: the status of the accounts" width="1600" height="1067"></div>
+    <p class="meta" data-t="t3">macOS · Windows · Linux &nbsp;·&nbsp; No account, no telemetry, no server.</p>
+    <div class="shot-hero reveal"><img src="site/overview-dark.png" data-fr="site/fr-overview-dark.png" alt="The NimbusCraft window: the status of the accounts" width="1600" height="1067"></div>
   </div>
 </header>
 
 <div class="clouds">
   <div class="wrap">
-    <p>Works with</p>
+    <p data-t="t4">Works with</p>
     <div class="chips">
       <span class="chip">OneDrive</span><span class="chip">Dropbox</span><span class="chip">Box</span>
       <span class="chip">pCloud</span><span class="chip">iCloud Drive</span><span class="chip">MEGA</span>
@@ -265,31 +269,31 @@ footer a { color: var(--dim); }
 
 <section id="modes">
   <div class="wrap center">
-    <div class="kicker">Two modes, your choice</div>
-    <h2>Sync it. Or keep it in the cloud.</h2>
-    <p class="sub">Each account has its own mode, and you can change it at any time.</p>
+    <div class="kicker" data-t="t60">Two modes, your choice</div>
+    <h2 data-t="t5">Sync it. Or keep it in the cloud.</h2>
+    <p class="sub" data-t="t6">Each account has its own mode, and you can change it at any time.</p>
     <div class="modes" style="text-align:left">
       <div class="mode reveal">
         <div class="ico"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 12a9 9 0 0 0-15-6.7L3 8"/><path d="M3 3v5h5"/><path d="M3 12a9 9 0 0 0 15 6.7L21 16"/><path d="M21 21v-5h-5"/></svg></div>
-        <h3>Sync</h3>
-        <p>Real copies of the folders that you select, synced in both directions.</p>
+        <h3 data-t="t7">Sync</h3>
+        <p data-t="t8">Real copies of the folders that you select, synced in both directions.</p>
         <ul>
-          <li>Works without a connection</li>
-          <li>Selective sync: a switch for each folder</li>
-          <li>A file changed on both sides keeps both versions</li>
-          <li>A missing folder stops the sync — never a mass delete</li>
+          <li data-t="t9">Works without a connection</li>
+          <li data-t="t10">Selective sync: a switch for each folder</li>
+          <li data-t="t11">A file changed on both sides keeps both versions</li>
+          <li data-t="t12">A missing folder stops the sync — never a mass delete</li>
         </ul>
       </div>
       <div class="mode featured reveal">
-        <span class="tag">New in NimbusCraft</span>
+        <span class="tag" data-t="t59">New in NimbusCraft</span>
         <div class="ico"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M17.5 19H9a7 7 0 1 1 6.71-9h1.79a4.5 4.5 0 1 1 0 9Z"/></svg></div>
-        <h3>On demand</h3>
-        <p>The folder shows <em>all</em> your files. A file downloads only when you open it.</p>
+        <h3 data-t="t13">On demand</h3>
+        <p data-t="t14">The folder shows <em>all</em> your files. A file downloads only when you open it.</p>
         <ul>
-          <li>Terabytes in the cloud, a few gigabytes on disk</li>
-          <li>A cache of the size that you select (10 GB by default)</li>
-          <li>Changes go to the cloud when you close the file</li>
-          <li>Built on <code>rclone mount</code> with a full VFS cache</li>
+          <li data-t="t15">Terabytes in the cloud, a few gigabytes on disk</li>
+          <li data-t="t16">A cache of the size that you select (10 GB by default)</li>
+          <li data-t="t17">Changes go to the cloud when you close the file</li>
+          <li data-t="t18">Built on <code>rclone mount</code> with a full VFS cache</li>
         </ul>
       </div>
     </div>
@@ -298,39 +302,39 @@ footer a { color: var(--dim); }
 
 <section id="features" style="background:linear-gradient(180deg,transparent,#141416 30%,#141416 70%,transparent)">
   <div class="wrap center">
-    <div class="kicker">Why NimbusCraft</div>
-    <h2>Small app. Big clouds.</h2>
-    <p class="sub">One native window for all your accounts, on every desktop.</p>
+    <div class="kicker" data-t="t61">Why NimbusCraft</div>
+    <h2 data-t="t19">Small app. Big clouds.</h2>
+    <p class="sub" data-t="t20">One native window for all your accounts, on every desktop.</p>
     <div class="features" style="text-align:left">
       <div class="feature reveal">
         <div class="ico"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="11" width="18" height="11" rx="2"/><path d="M7 11V7a5 5 0 0 1 10 0v4"/></svg></div>
-        <h3>Private by design</h3>
-        <p>No telemetry, no account with us, no server between you and your cloud. Your files go directly to your provider.</p>
+        <h3 data-t="t21">Private by design</h3>
+        <p data-t="t22">No telemetry, no account with us, no server between you and your cloud. Your files go directly to your provider.</p>
       </div>
       <div class="feature reveal">
         <div class="ico"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M13 2 3 14h9l-1 8 10-12h-9l1-8z"/></svg></div>
-        <h3>Light and native</h3>
-        <p>Written in Rust with egui. No web browser inside: it starts fast and uses little memory. It lives in the tray.</p>
+        <h3 data-t="t23">Light and native</h3>
+        <p data-t="t24">Written in Rust with egui. No web browser inside: it starts fast and uses little memory. It lives in the tray.</p>
       </div>
       <div class="feature reveal">
         <div class="ico"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 2 2 7l10 5 10-5-10-5Z"/><path d="m2 17 10 5 10-5"/><path d="m2 12 10 5 10-5"/></svg></div>
-        <h3>Many clouds, many accounts</h3>
-        <p>Each account has a folder of its own in <code>~/NimbusCraft</code>. Drag the accounts to put them in your order.</p>
+        <h3 data-t="t25">Many clouds, many accounts</h3>
+        <p data-t="t26">Each account has a folder of its own in <code>~/NimbusCraft</code>. Drag the accounts to put them in your order.</p>
       </div>
       <div class="feature reveal">
         <div class="ico"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M22 12h-4l-3 9L9 3l-3 9H2"/></svg></div>
-        <h3>Live activity</h3>
-        <p>See each file that downloads or uploads, and each folder that you create, rename, or delete — in both modes.</p>
+        <h3 data-t="t27">Live activity</h3>
+        <p data-t="t28">See each file that downloads or uploads, and each folder that you create, rename, or delete — in both modes.</p>
       </div>
       <div class="feature reveal">
         <div class="ico"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="m5 8 6 6"/><path d="m4 14 6-6 2-3"/><path d="M2 5h12"/><path d="M7 2h1"/><path d="m22 22-5-10-5 10"/><path d="M14 18h6"/></svg></div>
-        <h3>Six languages</h3>
-        <p>English, Français, Español, Deutsch, 简体中文, 한국어. It follows your system, or your choice.</p>
+        <h3 data-t="t29">Six languages</h3>
+        <p data-t="t30">English, Français, Español, Deutsch, 简体中文, 한국어. It follows your system, or your choice.</p>
       </div>
       <div class="feature reveal">
         <div class="ico"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"/><path d="m9 12 2 2 4-4"/></svg></div>
-        <h3>Safe with vaults</h3>
-        <p>The pCloud Crypto Folder and the OneDrive Personal Vault are never synced or mounted, so nothing can damage them.</p>
+        <h3 data-t="t31">Safe with vaults</h3>
+        <p data-t="t32">The pCloud Crypto Folder and the OneDrive Personal Vault are never synced or mounted, so nothing can damage them.</p>
       </div>
     </div>
   </div>
@@ -338,16 +342,16 @@ footer a { color: var(--dim); }
 
 <section id="tour">
   <div class="wrap center">
-    <div class="kicker">A quick tour</div>
-    <h2>Everything at a glance.</h2>
+    <div class="kicker" data-t="t62">A quick tour</div>
+    <h2 data-t="t33">Everything at a glance.</h2>
     <div class="gallery">
       <div class="tabs" role="tablist" aria-label="Screenshots">
-        <button role="tab" aria-selected="true" data-src="site/overview-dark.png" data-cap="Overview: the status of each account, and new local folders to sync.">Overview</button>
-        <button role="tab" aria-selected="false" data-src="site/account-on-demand-settings-dark.png" data-cap="Change the mode of an account, and the size of its cache.">On demand</button>
-        <button role="tab" aria-selected="false" data-src="site/activity-dark.png" data-cap="Activity: each file that a sync or a mount changed.">Activity</button>
-        <button role="tab" aria-selected="false" data-src="site/add-account-dark.png" data-cap="Add an account: sign in to your cloud in the browser.">Add account</button>
-        <button role="tab" aria-selected="false" data-src="site/about-dark.png" data-cap="About: the version, and updates in one click.">About</button>
-        <button role="tab" aria-selected="false" data-src="site/ko-overview-dark.png" data-cap="한국어 — the UI in Korean, with the CJK font of your system.">한국어</button>
+        <button role="tab" aria-selected="true" data-src="site/overview-dark.png" data-cap="Overview: the status of each account, and new local folders to sync." data-t="t69">Overview</button>
+        <button role="tab" aria-selected="false" data-src="site/account-on-demand-settings-dark.png" data-cap="Change the mode of an account, and the size of its cache." data-t="t70">On demand</button>
+        <button role="tab" aria-selected="false" data-src="site/activity-dark.png" data-cap="Activity: each file that a sync or a mount changed." data-t="t71">Activity</button>
+        <button role="tab" aria-selected="false" data-src="site/add-account-dark.png" data-cap="Add an account: sign in to your cloud in the browser." data-t="t72">Add account</button>
+        <button role="tab" aria-selected="false" data-src="site/about-dark.png" data-cap="About: the version, and updates in one click." data-t="t73">About</button>
+        <button role="tab" aria-selected="false" data-src="site/ko-overview-dark.png" data-cap="한국어 — the UI in Korean, with the CJK font of your system." data-t="t74">한국어</button>
       </div>
       <div class="frame reveal"><img id="shot" src="site/overview-dark.png" alt="NimbusCraft screenshot" width="1600" height="1067"></div>
       <p class="caption" id="cap">Overview: the status of each account, and new local folders to sync.</p>
@@ -358,36 +362,36 @@ footer a { color: var(--dim); }
 
 <section id="download">
   <div class="wrap center">
-    <div class="kicker">Download</div>
-    <h2>Get NimbusCraft.</h2>
-    <p class="sub">Each package includes rclone, so you install nothing else for sync. On Linux, NimbusCraft updates itself.</p>
+    <div class="kicker" data-t="t63">Download</div>
+    <h2 data-t="t35">Get NimbusCraft.</h2>
+    <p class="sub" data-t="t36">Each package includes rclone, so you install nothing else for sync. On Linux, NimbusCraft updates itself.</p>
     <div class="download" style="text-align:left">
       <div class="os" data-os="linux">
-        <h3>Linux</h3>
-        <p class="note">tar.gz · extract and start <code>nimbuscraft</code></p>
+        <h3 data-t="t37">Linux</h3>
+        <p class="note" data-t="t38">tar.gz · extract and start <code>nimbuscraft</code></p>
         <div class="files">
-          <a data-asset="linux-x64.tar.gz" href="https://github.com/cece46/nimbuscraft/releases/latest">x64 <span>tar.gz</span></a>
-          <a data-asset="linux-arm64.tar.gz" href="https://github.com/cece46/nimbuscraft/releases/latest">Arm64 <span>tar.gz</span></a>
+          <a data-asset="linux-x64.tar.gz" href="https://github.com/cece46/nimbuscraft/releases/latest">x64 <span data-t="ftar.gz">tar.gz</span></a>
+          <a data-asset="linux-arm64.tar.gz" href="https://github.com/cece46/nimbuscraft/releases/latest">Arm64 <span data-t="ftar.gz">tar.gz</span></a>
         </div>
-        <p class="req">On demand needs FUSE 3 (<code>fuse3</code>).</p>
+        <p class="req" data-t="t39">On demand needs FUSE 3 (<code>fuse3</code>).</p>
       </div>
       <div class="os" data-os="windows">
-        <h3>Windows</h3>
-        <p class="note">Installer for your user, no admin rights</p>
+        <h3 data-t="t40">Windows</h3>
+        <p class="note" data-t="t41">Installer for your user, no admin rights</p>
         <div class="files">
-          <a data-asset="windows-x64-setup.exe" href="https://github.com/cece46/nimbuscraft/releases/latest">x64 <span>installer</span></a>
-          <a data-asset="windows-arm64-setup.exe" href="https://github.com/cece46/nimbuscraft/releases/latest">Arm64 <span>installer</span></a>
+          <a data-asset="windows-x64-setup.exe" href="https://github.com/cece46/nimbuscraft/releases/latest">x64 <span data-t="finstaller">installer</span></a>
+          <a data-asset="windows-arm64-setup.exe" href="https://github.com/cece46/nimbuscraft/releases/latest">Arm64 <span data-t="finstaller">installer</span></a>
         </div>
-        <p class="req">On demand needs <a href="https://winfsp.dev">WinFsp</a>. Not signed yet: SmartScreen asks once.</p>
+        <p class="req" data-t="t42">On demand needs <a href="https://winfsp.dev">WinFsp</a>. Not signed yet: SmartScreen asks once.</p>
       </div>
       <div class="os" data-os="mac">
-        <h3>macOS</h3>
-        <p class="note">macOS 11 or later · drag into Applications</p>
+        <h3 data-t="t43">macOS</h3>
+        <p class="note" data-t="t44">macOS 11 or later · drag into Applications</p>
         <div class="files">
-          <a data-asset="macos-arm64.zip" href="https://github.com/cece46/nimbuscraft/releases/latest">Apple silicon <span>zip</span></a>
-          <a data-asset="macos-x64.zip" href="https://github.com/cece46/nimbuscraft/releases/latest">Intel <span>zip</span></a>
+          <a data-asset="macos-arm64.zip" href="https://github.com/cece46/nimbuscraft/releases/latest">Apple silicon <span data-t="fzip">zip</span></a>
+          <a data-asset="macos-x64.zip" href="https://github.com/cece46/nimbuscraft/releases/latest">Intel <span data-t="fzip">zip</span></a>
         </div>
-        <p class="req">On demand needs <a href="https://macfuse.github.io">macFUSE</a> or <a href="https://www.fuse-t.org">FUSE-T</a>. Open it once with <em>Open Anyway</em>.</p>
+        <p class="req" data-t="t45">On demand needs <a href="https://macfuse.github.io">macFUSE</a> or <a href="https://www.fuse-t.org">FUSE-T</a>. Open it once with <em>Open Anyway</em>.</p>
       </div>
     </div>
   </div>
@@ -395,15 +399,15 @@ footer a { color: var(--dim); }
 
 <section id="faq" style="padding-top:24px">
   <div class="wrap center">
-    <div class="kicker">Questions</div>
-    <h2>Good to know.</h2>
+    <div class="kicker" data-t="t64">Questions</div>
+    <h2 data-t="t46">Good to know.</h2>
     <div class="faq" style="text-align:left">
-      <details><summary>Is it free?</summary><p>Yes. NimbusCraft is open source, under the MIT or Apache 2.0 license, with no paid plan and no account.</p></details>
-      <details><summary>Can NimbusCraft see my files or my password?</summary><p>No. NimbusCraft has no server. For most clouds you sign in in your browser. For iCloud Drive and MEGA, the password goes to rclone for the sign-in only, then NimbusCraft deletes it.</p></details>
-      <details><summary>What is the difference between Sync and On demand?</summary><p>Sync keeps real copies of the folders that you select, and they work offline. On demand shows all your files and downloads a file when you open it; opened files stay in a cache of the size that you choose. Switch an account at any time in <em>Account → Mode</em>.</p></details>
-      <details><summary>Why are my pCloud Crypto and OneDrive Vault not there?</summary><p>They use an encryption of the provider that rclone cannot read. To keep them safe, NimbusCraft never syncs or mounts them. Open them with the website or the official app of the provider.</p></details>
-      <details><summary>Does it start with my session?</summary><p>Yes, by default. It starts in the tray and mounts the accounts on demand, on Linux, Windows, and macOS. Turn it off in Settings.</p></details>
-      <details><summary>What about DriveCraft?</summary><p>NimbusCraft is an independent fork of <a href="https://github.com/fballiano/drivecraft">DriveCraft</a> by Fabrizio Balliano. It keeps the sync engine and adds the on demand mode, languages, self-update, and more. It is not affiliated with DriveCraft.</p></details>
+      <details><summary data-t="t47">Is it free?</summary><p data-t="t48">Yes. NimbusCraft is open source, under the MIT or Apache 2.0 license, with no paid plan and no account.</p></details>
+      <details><summary data-t="t49">Can NimbusCraft see my files or my password?</summary><p data-t="t50">No. NimbusCraft has no server. For most clouds you sign in in your browser. For iCloud Drive and MEGA, the password goes to rclone for the sign-in only, then NimbusCraft deletes it.</p></details>
+      <details><summary data-t="t51">What is the difference between Sync and On demand?</summary><p data-t="t52">Sync keeps real copies of the folders that you select, and they work offline. On demand shows all your files and downloads a file when you open it; opened files stay in a cache of the size that you choose. Switch an account at any time in <em>Account → Mode</em>.</p></details>
+      <details><summary data-t="t53">Why are my pCloud Crypto and OneDrive Vault not there?</summary><p data-t="t54">They use an encryption of the provider that rclone cannot read. To keep them safe, NimbusCraft never syncs or mounts them. Open them with the website or the official app of the provider.</p></details>
+      <details><summary data-t="t55">Does it start with my session?</summary><p data-t="t56">Yes, by default. It starts in the tray and mounts the accounts on demand, on Linux, Windows, and macOS. Turn it off in Settings.</p></details>
+      <details><summary data-t="t57">What about DriveCraft?</summary><p data-t="t58">NimbusCraft is an independent fork of <a href="https://github.com/fballiano/drivecraft">DriveCraft</a> by Fabrizio Balliano. It keeps the sync engine and adds the on demand mode, languages, self-update, and more. It is not affiliated with DriveCraft.</p></details>
     </div>
   </div>
 </section>
@@ -411,7 +415,7 @@ footer a { color: var(--dim); }
 <footer>
   <div class="wrap">
     <a class="brand" href="#"><img src="icon.png" alt="">NimbusCraft</a>
-    <span>Fork of <a href="https://github.com/fballiano/drivecraft">DriveCraft</a> · Built on <a href="https://rclone.org">rclone</a> · MIT or Apache 2.0 · Font: Inter (OFL)</span>
+    <span data-t="foot">Fork of <a href="https://github.com/fballiano/drivecraft">DriveCraft</a> · Built on <a href="https://rclone.org">rclone</a> · MIT or Apache 2.0 · Font: Inter (OFL)</span>
     <a href="https://github.com/cece46/nimbuscraft">github.com/cece46/nimbuscraft</a>
   </div>
 </footer>
@@ -421,7 +425,9 @@ footer a { color: var(--dim); }
 const shot = document.getElementById("shot"), cap = document.getElementById("cap");
 document.querySelectorAll(".tabs button").forEach(b => b.addEventListener("click", () => {
   document.querySelectorAll(".tabs button").forEach(x => x.setAttribute("aria-selected", x === b));
-  shot.src = b.dataset.src; cap.textContent = b.dataset.cap;
+  const frShot = { "site/overview-dark.png": "site/fr-overview-dark.png", "site/account-on-demand-settings-dark.png": "site/fr-account-dark.png", "site/activity-dark.png": "site/fr-activity-dark.png" }[b.dataset.src];
+  shot.src = (typeof lang !== "undefined" && lang === "fr" && frShot) ? frShot : b.dataset.src;
+  cap.textContent = (typeof lang !== "undefined" && lang === "fr") ? FR_CAPS[b.dataset.src] : b.dataset.cap;
 }));
 
 // Reveal on scroll.
@@ -432,10 +438,41 @@ document.querySelectorAll(".reveal").forEach(el => io.observe(el));
 const ua = navigator.userAgent;
 const os = /Windows/i.test(ua) ? "windows" : /Mac/i.test(ua) ? "mac" : /Linux|X11/i.test(ua) ? "linux" : null;
 const names = { windows: "Windows", mac: "macOS", linux: "Linux" };
-if (os) {
-  document.querySelector(`.os[data-os="${os}"]`)?.classList.add("mine");
-  document.getElementById("cta-text").textContent = `Download for ${names[os]}`;
+if (os) document.querySelector(`.os[data-os="${os}"]`)?.classList.add("mine");
+
+// Languages: English in the page, French from FR. The choice is kept.
+const FR = {"t65": "Modes", "t66": "Fonctions", "t67": "Télécharger", "t68": "FAQ", "t1": "Vos clouds, <span class=\"grad\">dans un seul dossier.</span>", "t2": "Un client open source, léger et respectueux de la vie privée pour OneDrive, Dropbox, pCloud, iCloud Drive, MEGA et d'autres. Gardez de vraies copies — ou voyez tous vos fichiers et ne téléchargez que ceux que vous ouvrez.", "src": "Code source", "t3": "macOS · Windows · Linux &nbsp;·&nbsp; Pas de compte, pas de télémétrie, pas de serveur.", "t4": "Compatible avec", "t60": "Deux modes, à vous de choisir", "t5": "Synchronisez. Ou laissez dans le cloud.", "t6": "Chaque compte a son propre mode, modifiable à tout moment.", "t7": "Synchro", "t8": "De vraies copies des dossiers que vous choisissez, synchronisées dans les deux sens.", "t9": "Fonctionne sans connexion", "t10": "Synchro sélective : un interrupteur par dossier", "t11": "Un fichier modifié des deux côtés garde ses deux versions", "t12": "Un dossier manquant arrête la synchro — jamais de suppression en masse", "t59": "Nouveau dans NimbusCraft", "t13": "À la demande", "t14": "Le dossier affiche <em>tous</em> vos fichiers. Un fichier n'est téléchargé que lorsque vous l'ouvrez.", "t15": "Des téraoctets dans le cloud, quelques gigaoctets sur le disque", "t16": "Un cache de la taille de votre choix (10 Go par défaut)", "t17": "Les modifications partent vers le cloud à la fermeture du fichier", "t18": "Basé sur <code>rclone mount</code> avec un cache VFS complet", "t61": "Pourquoi NimbusCraft", "t19": "Petite appli. Grands clouds.", "t20": "Une seule fenêtre native pour tous vos comptes, sur tous les bureaux.", "t21": "Privé par conception", "t22": "Pas de télémétrie, pas de compte chez nous, aucun serveur entre vous et votre cloud. Vos fichiers vont directement chez votre fournisseur.", "t23": "Léger et natif", "t24": "Écrit en Rust avec egui. Pas de navigateur web embarqué : il démarre vite et consomme peu de mémoire. Il vit dans la zone de notification.", "t25": "Plusieurs clouds, plusieurs comptes", "t26": "Chaque compte a son propre dossier dans <code>~/NimbusCraft</code>. Glissez les comptes pour les mettre dans l'ordre de votre choix.", "t27": "Activité en direct", "t28": "Voyez chaque fichier téléchargé ou envoyé, et chaque dossier créé, renommé ou supprimé — dans les deux modes.", "t29": "Six langues", "t30": "English, Français, Español, Deutsch, 简体中文, 한국어. L'appli suit votre système, ou votre choix.", "t31": "Respect des coffres-forts", "t32": "Le Crypto Folder de pCloud et le coffre-fort personnel de OneDrive ne sont jamais synchronisés ni montés : rien ne peut les abîmer.", "t62": "Petite visite", "t33": "Tout en un coup d'œil.", "t69": "Vue d'ensemble", "t70": "À la demande", "t71": "Activité", "t72": "Ajouter un compte", "t73": "À propos", "t74": "한국어", "t63": "Téléchargement", "t35": "Obtenez NimbusCraft.", "t36": "Chaque paquet inclut rclone : rien d'autre à installer pour la synchro. Sous Linux, NimbusCraft se met à jour tout seul.", "t37": "Linux", "t38": "tar.gz · décompressez et lancez <code>nimbuscraft</code>", "ftar.gz": "tar.gz", "t39": "Le mode à la demande nécessite FUSE 3 (<code>fuse3</code>).", "t40": "Windows", "t41": "Installation pour votre utilisateur, sans droits administrateur", "finstaller": "installateur", "t42": "Le mode à la demande nécessite <a href=\"https://winfsp.dev\">WinFsp</a>. Pas encore signé : SmartScreen demande une confirmation la première fois.", "t43": "macOS", "t44": "macOS 11 ou plus récent · glissez dans Applications", "fzip": "zip", "t45": "Le mode à la demande nécessite <a href=\"https://macfuse.github.io\">macFUSE</a> ou <a href=\"https://www.fuse-t.org\">FUSE-T</a>. Ouvrez-le une première fois avec <em>Ouvrir quand même</em>.", "t64": "Questions", "t46": "Bon à savoir.", "t47": "Est-ce gratuit ?", "t48": "Oui. NimbusCraft est open source, sous licence MIT ou Apache 2.0, sans offre payante et sans compte.", "t49": "NimbusCraft peut-il voir mes fichiers ou mon mot de passe ?", "t50": "Non. NimbusCraft n'a pas de serveur. Pour la plupart des clouds, vous vous connectez dans votre navigateur. Pour iCloud Drive et MEGA, le mot de passe sert à rclone uniquement pour la connexion, puis NimbusCraft le supprime.", "t51": "Quelle différence entre Synchro et À la demande ?", "t52": "La synchro garde de vraies copies des dossiers choisis, utilisables hors ligne. Le mode à la demande affiche tous vos fichiers et télécharge un fichier quand vous l'ouvrez ; les fichiers ouverts restent dans un cache de la taille de votre choix. Changez le mode d'un compte à tout moment dans <em>Compte → Mode</em>.", "t53": "Pourquoi mon Crypto pCloud et mon coffre OneDrive n'apparaissent-ils pas ?", "t54": "Ils utilisent un chiffrement propre au fournisseur que rclone ne sait pas lire. Pour les protéger, NimbusCraft ne les synchronise ni ne les monte jamais. Ouvrez-les avec le site ou l'application officielle du fournisseur.", "t55": "Démarre-t-il avec ma session ?", "t56": "Oui, par défaut. Il démarre dans la zone de notification et monte les comptes à la demande, sous Linux, Windows et macOS. Désactivez-le dans les Réglages.", "t57": "Et DriveCraft ?", "t58": "NimbusCraft est un fork indépendant de <a href=\"https://github.com/fballiano/drivecraft\">DriveCraft</a> de Fabrizio Balliano. Il garde le moteur de synchro et ajoute le mode à la demande, les langues, la mise à jour automatique et plus encore. Il n'est pas affilié à DriveCraft.", "foot": "Fork de <a href=\"https://github.com/fballiano/drivecraft\">DriveCraft</a> · Basé sur <a href=\"https://rclone.org\">rclone</a> · MIT ou Apache 2.0 · Police : Inter (OFL)"};
+const FR_CAPS = {"site/overview-dark.png": "Vue d'ensemble : l'état de chaque compte, et les nouveaux dossiers locaux à synchroniser.", "site/account-on-demand-settings-dark.png": "Changez le mode d'un compte et la taille de son cache.", "site/activity-dark.png": "Activité : chaque fichier modifié par une synchro ou un montage.", "site/add-account-dark.png": "Ajouter un compte : connectez-vous à votre cloud dans le navigateur.", "site/about-dark.png": "À propos : la version, et les mises à jour en un clic.", "site/ko-overview-dark.png": "한국어 — l'interface en coréen, avec la police CJK de votre système."};
+const EN = {};
+document.querySelectorAll("[data-t]").forEach(el => EN[el.dataset.t] = el.innerHTML);
+let lang = localStorage.getItem("lang") || (/^fr\b/i.test(navigator.language) ? "fr" : "en");
+function applyLang() {
+  const fr = lang === "fr";
+  document.documentElement.lang = lang;
+  document.querySelectorAll("[data-t]").forEach(el => {
+    const t = fr ? FR[el.dataset.t] : EN[el.dataset.t];
+    if (t !== undefined) el.innerHTML = t;
+  });
+  document.getElementById("lang").textContent = fr ? "EN" : "FR";
+  document.getElementById("cta-text").textContent = os
+    ? (fr ? `Télécharger pour ${names[os]}` : `Download for ${names[os]}`)
+    : (fr ? "Télécharger" : "Download");
+  document.title = fr ? "NimbusCraft — vos clouds dans un seul dossier. Synchro ou à la demande."
+                      : "NimbusCraft — your clouds, in one folder. Sync or on demand.";
+  // Screenshots of the app in French, where they exist.
+  document.querySelectorAll("img[data-fr]").forEach(img => {
+    img.dataset.en ??= img.getAttribute("src");
+    img.src = fr ? img.dataset.fr : img.dataset.en;
+  });
+  const sel = document.querySelector('.tabs button[aria-selected="true"]');
+  if (sel) sel.click();
 }
+document.getElementById("lang").addEventListener("click", () => {
+  lang = lang === "fr" ? "en" : "fr";
+  localStorage.setItem("lang", lang);
+  applyLang();
+});
+applyLang();
 
 // Direct links to the files of the latest release.
 fetch("https://api.github.com/repos/cece46/nimbuscraft/releases/latest")
