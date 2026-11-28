@@ -7,6 +7,7 @@
 mod art;
 mod autostart;
 mod gpu;
+mod i18n;
 mod icons;
 mod instance;
 mod pages;
@@ -336,6 +337,11 @@ impl App {
         gpu: Option<gpu::Probe>,
         autostart: bool,
     ) -> Self {
+        // The language first: the tray menu gets its texts at its start.
+        let language = nimbuscraft_core::Settings::load()
+            .map(|s| s.language)
+            .unwrap_or_default();
+        i18n::set(i18n::Lang::from_code(&language).unwrap_or_else(i18n::system));
         theme::install(&cc.egui_ctx);
         let appearance = cc
             .storage
@@ -629,6 +635,7 @@ impl App {
     /// New settings from the engine. A new account opens its page, so the
     /// user chooses its folders first.
     fn apply_settings(&mut self, s: Settings) {
+        i18n::set(i18n::Lang::from_code(&s.language).unwrap_or_else(i18n::system));
         let first = self.settings.is_none();
         let old: HashSet<String> = self.accounts().iter().map(|a| a.id.clone()).collect();
         let added = s
@@ -1362,6 +1369,21 @@ mod preview {
             shoot("activity-syncing", busy, dark);
             shoot("settings", demo_app(Page::Settings), dark);
             shoot("about", demo_app(Page::About), dark);
+            for lang in [crate::i18n::Lang::Fr, crate::i18n::Lang::Ko] {
+                crate::i18n::set(lang);
+                let code = lang.code();
+                shoot(
+                    &format!("{code}-overview"),
+                    demo_synced(Page::Overview),
+                    dark,
+                );
+                shoot(&format!("{code}-settings"), demo_app(Page::Settings), dark);
+                let mut od = demo_app(Page::Account("pcloud".into()));
+                od.account_tab = AccountTab::Account;
+                shoot(&format!("{code}-account"), od, dark);
+                shoot(&format!("{code}-activity"), demo_app(Page::Activity), dark);
+                crate::i18n::set(crate::i18n::Lang::En);
+            }
             let mut about_update = demo_app(Page::About);
             about_update.update = Some(nimbuscraft_core::update::Update {
                 version: "1.0.0".into(),

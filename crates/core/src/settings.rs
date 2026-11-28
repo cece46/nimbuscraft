@@ -29,6 +29,9 @@ pub struct Settings {
     /// a Linux tar.gz in a writable folder). On by default. The new version
     /// starts at the next start of the app.
     pub auto_update: bool,
+    /// The language of the UI, as a code ("fr"). Empty: the language of
+    /// the system.
+    pub language: String,
     /// The accounts, in the order of the sidebar.
     pub accounts: Vec<Account>,
 }
@@ -42,6 +45,7 @@ impl Default for Settings {
             start_at_login: true,
             check_updates: true,
             auto_update: true,
+            language: String::new(),
             accounts: Vec::new(),
         }
     }

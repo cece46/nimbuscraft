@@ -160,9 +160,17 @@ fn install_fonts(ctx: &egui::Context) {
             .font_data
             .insert(name.into(), Arc::new(FontData::from_static(bytes)));
     }
+    let cjk = cjk_font();
+    if let Some(data) = &cjk {
+        fonts.font_data.insert("cjk".into(), Arc::new(data.clone()));
+    }
     let proportional = fonts.families.entry(FontFamily::Proportional).or_default();
     proportional.insert(0, "Inter".into());
     proportional.insert(1, "lucide".into());
+    if cjk.is_some() {
+        // Chinese, Korean, and Japanese text (UI languages and file names).
+        proportional.push("cjk".into());
+    }
     let fallback = proportional.clone();
     for (family, first) in [("medium", "Inter-Medium"), ("semibold", "Inter-SemiBold")] {
         let mut chain = vec![first.to_string()];
@@ -180,6 +188,79 @@ fn install_fonts(ctx: &egui::Context) {
         .or_default()
         .push("lucide".into());
     ctx.set_fonts(fonts);
+}
+
+/// A font of the system with Chinese and Korean characters. Inter has none.
+/// NimbusCraft does not bundle one: a CJK font is 15 MB or more.
+fn cjk_font() -> Option<FontData> {
+    let (path, index) = cjk_font_path()?;
+    let bytes = std::fs::read(&path).ok()?;
+    let mut data = FontData::from_owned(bytes);
+    data.index = index;
+    Some(data)
+}
+
+#[cfg(target_os = "linux")]
+fn cjk_font_path() -> Option<(std::path::PathBuf, u32)> {
+    // fontconfig gives the file and its index in a collection (.ttc). It
+    // always answers with some font, so accept only a known CJK family.
+    let is_cjk = |file: &str| {
+        let f = file.to_lowercase();
+        [
+            "cjk",
+            "sourcehan",
+            "wqy",
+            "wenquanyi",
+            "droidsansfallback",
+            "unifont",
+        ]
+        .iter()
+        .any(|n| f.contains(n))
+    };
+    for family in [
+        "Noto Sans CJK SC",
+        "Source Han Sans SC",
+        "WenQuanYi Micro Hei",
+        "WenQuanYi Zen Hei",
+        "Droid Sans Fallback",
+    ] {
+        let out = std::process::Command::new("fc-match")
+            .args(["-f", "%{file}\n%{index}", family])
+            .output()
+            .ok()?;
+        let text = String::from_utf8_lossy(&out.stdout).to_string();
+        let mut lines = text.lines();
+        let Some(file) = lines.next() else {
+            continue;
+        };
+        let index = lines
+            .next()
+            .and_then(|i| i.trim().parse().ok())
+            .unwrap_or(0);
+        let path = std::path::PathBuf::from(file);
+        if is_cjk(file) && path.is_file() {
+            return Some((path, index));
+        }
+    }
+    None
+}
+
+#[cfg(target_os = "macos")]
+fn cjk_font_path() -> Option<(std::path::PathBuf, u32)> {
+    let p = std::path::PathBuf::from("/System/Library/Fonts/PingFang.ttc");
+    p.is_file().then_some((p, 0))
+}
+
+#[cfg(windows)]
+fn cjk_font_path() -> Option<(std::path::PathBuf, u32)> {
+    let windir = std::env::var_os("WINDIR").unwrap_or_else(|| "C:\\Windows".into());
+    let p = std::path::Path::new(&windir).join("Fonts").join("msyh.ttc");
+    p.is_file().then_some((p, 0))
+}
+
+#[cfg(not(any(target_os = "linux", target_os = "macos", windows)))]
+fn cjk_font_path() -> Option<(std::path::PathBuf, u32)> {
+    None
 }
 
 fn style(t: &Tokens) -> Style {

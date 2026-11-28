@@ -93,11 +93,16 @@ mod imp {
     }
 
     pub fn create(ctx: egui::Context, tx: Sender<TrayAction>) -> Result<Tray, String> {
-        let open = MenuItem::with_id("open", "Open NimbusCraft", true, None);
-        let status = MenuItem::with_id("status", "Starting…", false, None);
-        let sync = MenuItem::with_id("sync", "Sync now", true, None);
-        let drive = MenuItem::with_id("drive", "Open NimbusCraft folder", true, None);
-        let quit = MenuItem::with_id("quit", "Quit NimbusCraft", true, None);
+        let open = MenuItem::with_id("open", crate::i18n::tr("Open NimbusCraft"), true, None);
+        let status = MenuItem::with_id("status", crate::i18n::tr("Starting…"), false, None);
+        let sync = MenuItem::with_id("sync", crate::i18n::tr("Sync now"), true, None);
+        let drive = MenuItem::with_id(
+            "drive",
+            crate::i18n::tr("Open NimbusCraft folder"),
+            true,
+            None,
+        );
+        let quit = MenuItem::with_id("quit", crate::i18n::tr("Quit NimbusCraft"), true, None);
         let menu = Menu::new();
         menu.append_items(&[
             &open,
@@ -168,7 +173,9 @@ mod imp {
                 let _ = self.icon.set_icon(Some(icon_for(state)));
             }
             self.status.set_text(text);
-            let _ = self.icon.set_tooltip(Some(format!("NimbusCraft – {text}")));
+            let _ = self
+                .icon
+                .set_tooltip(Some(format!("NimbusCraft – {}", crate::i18n::tr(&text))));
             self.shown = Some((state, text.to_string()));
         }
     }
@@ -260,7 +267,7 @@ mod imp {
                 .into()
             };
             vec![
-                item("Open NimbusCraft", TrayAction::Open),
+                item(&crate::i18n::tr("Open NimbusCraft"), TrayAction::Open),
                 MenuItem::Separator,
                 StandardItem {
                     label: self.status.clone(),
@@ -268,10 +275,13 @@ mod imp {
                     ..Default::default()
                 }
                 .into(),
-                item("Sync now", TrayAction::SyncNow),
-                item("Open NimbusCraft folder", TrayAction::OpenDrive),
+                item(&crate::i18n::tr("Sync now"), TrayAction::SyncNow),
+                item(
+                    &crate::i18n::tr("Open NimbusCraft folder"),
+                    TrayAction::OpenDrive,
+                ),
                 MenuItem::Separator,
-                item("Quit NimbusCraft", TrayAction::Quit),
+                item(&crate::i18n::tr("Quit NimbusCraft"), TrayAction::Quit),
             ]
         }
     }

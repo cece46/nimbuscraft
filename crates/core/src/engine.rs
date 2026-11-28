@@ -136,6 +136,7 @@ pub struct Prefs {
     pub start_at_login: bool,
     pub check_updates: bool,
     pub auto_update: bool,
+    pub language: String,
 }
 
 impl Prefs {
@@ -146,6 +147,7 @@ impl Prefs {
             start_at_login: s.start_at_login,
             check_updates: s.check_updates,
             auto_update: s.auto_update,
+            language: s.language.clone(),
         }
     }
 }
@@ -1345,6 +1347,7 @@ impl Engine {
         }
         self.settings.check_updates = p.check_updates;
         self.settings.auto_update = p.auto_update;
+        self.settings.language = p.language;
         if self.settings.download_blocked_files != p.download_blocked_files {
             // The filter rules change too, so the next syncs are resyncs.
             // Turned on, they download the blocked files.

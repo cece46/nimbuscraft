@@ -12,6 +12,7 @@ use crate::theme::{RADIUS, RADIUS_LG, Tokens, icon_font, medium, regular, semibo
 /// Text that can contain Lucide icons. Icon characters (Unicode private use
 /// area) use the icon font. All other characters use `font`.
 pub fn mixed(text: &str, font: egui::FontId, color: Color32) -> LayoutJob {
+    let text = &crate::i18n::tr(text);
     let is_icon = |c: char| ('\u{e000}'..='\u{f8ff}').contains(&c);
     let icon = icon_font(font.size + 1.0);
     let mut job = LayoutJob::default();
@@ -81,10 +82,18 @@ pub fn card_title(ui: &mut Ui, icon: &str, title: &str, subtitle: Option<&str>) 
     let t = Tokens::of(ui);
     ui.horizontal(|ui| {
         ui.label(RichText::new(icon).font(icon_font(16.0)).color(t.icon));
-        ui.label(RichText::new(title).font(semibold(14.0)).color(t.text));
+        ui.label(
+            RichText::new(crate::i18n::t(title))
+                .font(semibold(14.0))
+                .color(t.text),
+        );
     });
     if let Some(sub) = subtitle {
-        ui.label(RichText::new(sub).font(regular(12.5)).color(t.text_dim));
+        ui.label(
+            RichText::new(crate::i18n::t(sub))
+                .font(regular(12.5))
+                .color(t.text_dim),
+        );
     }
 }
 
@@ -135,7 +144,7 @@ pub fn icon_button(ui: &mut Ui, icon: &str, tooltip: &str) -> Response {
         icon_font(16.0),
         t.icon,
     );
-    resp.on_hover_text(tooltip)
+    resp.on_hover_text(crate::i18n::t(tooltip))
         .on_hover_cursor(CursorIcon::PointingHand)
 }
 
@@ -143,8 +152,12 @@ pub fn icon_button(ui: &mut Ui, icon: &str, tooltip: &str) -> Response {
 pub fn link(ui: &mut Ui, text: &str) -> Response {
     let t = Tokens::of(ui);
     ui.add(
-        egui::Label::new(RichText::new(text).font(medium(12.5)).color(t.accent_text))
-            .sense(Sense::click()),
+        egui::Label::new(
+            RichText::new(crate::i18n::t(text))
+                .font(medium(12.5))
+                .color(t.accent_text),
+        )
+        .sense(Sense::click()),
     )
     .on_hover_cursor(CursorIcon::PointingHand)
 }
@@ -177,7 +190,7 @@ pub fn nav_item(ui: &mut Ui, icon: &str, label: &str, selected: bool) -> Respons
     p.text(
         rect.left_center() + vec2(42.0, 0.0),
         Align2::LEFT_CENTER,
-        label,
+        crate::i18n::tr(label),
         medium(13.5),
         text_color,
     );
@@ -236,7 +249,7 @@ fn lerp_color(a: Color32, b: Color32, f: f32) -> Color32 {
 pub fn paint_pill(ui: &Ui, right: f32, y: f32, text: &str, fg: Color32, bg: Color32) -> f32 {
     let galley = ui
         .painter()
-        .layout_no_wrap(text.to_string(), medium(11.5), fg);
+        .layout_no_wrap(crate::i18n::tr(text), medium(11.5), fg);
     let size = galley.size() + vec2(18.0, 6.0);
     let rect = Rect::from_min_size(pos2(right - size.x, y - size.y / 2.0), size);
     ui.painter().rect_filled(rect, CornerRadius::same(255), bg);
@@ -267,9 +280,9 @@ pub fn choice(ui: &mut Ui, selected: bool, title: &str, description: &str) -> Re
     let width = ui.available_width();
     let text_width = width - 44.0 - 16.0;
     let p = ui.painter();
-    let title_galley = p.layout(title.to_string(), medium(13.5), t.text, text_width);
+    let title_galley = p.layout(crate::i18n::tr(title), medium(13.5), t.text, text_width);
     let desc_galley = p.layout(
-        description.to_string(),
+        crate::i18n::tr(description),
         regular(12.5),
         t.text_dim,
         text_width,
@@ -407,10 +420,9 @@ pub fn account_item(
     if let Some((used, total)) = storage {
         let y = line + 19.0;
         let label = p.layout_no_wrap(
-            format!(
-                "{} of {}",
-                crate::human_bytes(used),
-                crate::human_bytes(total)
+            crate::i18n::template(
+                "{0} of {1}",
+                &[&crate::human_bytes(used), &crate::human_bytes(total)],
             ),
             regular(11.0),
             t.text_faint,
@@ -542,9 +554,13 @@ pub fn page_header(ui: &mut Ui, title: &str, subtitle: &str, actions: impl FnOnc
         egui::Align::Min,
         |ui| {
             ui.spacing_mut().item_spacing.y = 4.0;
-            ui.label(RichText::new(title).font(semibold(22.0)).color(t.text));
             ui.label(
-                RichText::new(subtitle)
+                RichText::new(crate::i18n::t(title))
+                    .font(semibold(22.0))
+                    .color(t.text),
+            );
+            ui.label(
+                RichText::new(crate::i18n::t(subtitle))
                     .font(regular(13.0))
                     .color(t.text_dim),
             );
@@ -609,10 +625,14 @@ pub fn setting_label(ui: &mut Ui, title: &str, description: &str) -> Id {
     ui.vertical(|ui| {
         ui.spacing_mut().item_spacing.y = 2.0;
         let id = ui
-            .label(RichText::new(title).font(medium(13.0)).color(t.text))
+            .label(
+                RichText::new(crate::i18n::t(title))
+                    .font(medium(13.0))
+                    .color(t.text),
+            )
             .id;
         ui.label(
-            RichText::new(description)
+            RichText::new(crate::i18n::t(description))
                 .font(regular(12.0))
                 .color(t.text_faint),
         );

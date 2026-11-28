@@ -90,6 +90,7 @@
           <li>Activity shows the files that an account on demand downloads or uploads.</li>
           <li>About page with the version and an Update button. On Linux, NimbusCraft installs updates itself.</li>
           <li>Drag the accounts in the sidebar to change their order.</li>
+          <li>The app is in English, French, Spanish, German, Simplified Chinese, and Korean (Settings &gt; Language).</li>
         </ul>
       </description>
     </release>

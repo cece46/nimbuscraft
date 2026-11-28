@@ -32,6 +32,13 @@ Keep these unless the user changes them:
 - **Check for updates** (`update.rs`, `Settings::check_updates`, on by default: the user agreed, because NimbusCraft has no server and gets no data from it). Only installs that no package manager updates check (`update::wanted`: not Homebrew, Scoop, Flatpak, or the AUR, and not a debug build), once a day, with the GitHub API. Overview shows a card with **Download** (the release page). NimbusCraft never downloads or installs an update itself.
 - **Latest dependency versions.** Pin an older version only when a dependency forces it, and say why (for example, `objc2-app-kit` 0.3 matches eframe 0.37).
 
+## Languages
+
+- The UI source text is English. `crates/app/src/i18n.rs` translates at display time: the widget helpers (`widgets.rs`), `RichText::new`, `on_hover_text`, and `egui::Button::new` pass their text through `i18n::t`/`tr`. New UI text needs no call of its own when it goes through them.
+- Catalogs: edit `crates/app/locales/source.jsonl` (one JSON array per line: English, fr, es, de, zh, ko), then run `scripts/i18n.py` to write `locales/<code>.json`. A key with `{name}` placeholders also matches texts made with `format!`, and the engine messages of Activity; values are translated too. A key that starts with `@` is a template only (`i18n::template`), for short, general texts that must not match other texts.
+- Never translate the strings that the code matches against rclone output (errors such as "must run --resync").
+- `Settings::language` holds the choice ("" = system). CJK text uses a font of the system (`theme::cjk_font`); NimbusCraft bundles none.
+
 ## Architecture
 
 - `crates/core` holds all sync logic. It has no UI code. The engine thread owns rclone and the settings; the UI sends `Command`s and receives `Event`s.

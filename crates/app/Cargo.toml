@@ -11,6 +11,10 @@ eframe = { version = "0.37", features = ["persistence"] }
 jiff = "1"
 resvg = "0.50"
 rfd = "0.18"
+# The catalogs of the UI languages (i18n.rs).
+serde_json.workspace = true
+# The language of the system (i18n.rs).
+sys-locale = "0.3"
 
 [target.'cfg(any(target_os = "macos", target_os = "windows"))'.dependencies]
 tray-icon = "0.26"

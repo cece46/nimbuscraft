@@ -54,6 +54,10 @@ more than ten years. NimbusCraft includes rclone, so you install nothing else.
 - **Updates in one click.** The About page shows the version and an
   **Update** button. On Linux, NimbusCraft installs a new version itself
   (it checks the SHA-256 of the download first).
+- **Your language.** English, French, Spanish, German, Simplified Chinese,
+  and Korean (**Settings > Language**; by default, the language of the
+  system). Chinese and Korean use a CJK font of the system, for example
+  Noto Sans CJK (`noto-fonts-cjk` on Arch Linux).
 - **Your order.** Drag the accounts in the sidebar, or right-click an account
   and select **Move up** or **Move down**.
 - **Selective sync.** A switch for each folder: on, it syncs to this

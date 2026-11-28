@@ -66,7 +66,7 @@ fn sidebar(app: &mut App, ui: &mut Ui) {
         ui.add(egui::Image::new(&icon).fit_to_exact_size(vec2(30.0, 30.0)));
         ui.add_space(2.0);
         ui.label(
-            RichText::new("NimbusCraft")
+            RichText::new(crate::i18n::t("NimbusCraft"))
                 .font(semibold(16.0))
                 .color(t.text),
         );
@@ -88,7 +88,7 @@ fn sidebar(app: &mut App, ui: &mut Ui) {
     ui.horizontal(|ui| {
         ui.add_space(14.0);
         ui.label(
-            RichText::new("ACCOUNTS")
+            RichText::new(crate::i18n::t("ACCOUNTS"))
                 .font(medium(10.5))
                 .color(t.text_faint),
         );
@@ -114,14 +114,14 @@ fn sidebar(app: &mut App, ui: &mut Ui) {
                 }
                 resp.context_menu(|ui| {
                     if ui
-                        .add_enabled(i > 0, egui::Button::new("Move up"))
+                        .add_enabled(i > 0, egui::Button::new(crate::i18n::t("Move up")))
                         .clicked()
                     {
                         moved = Some((a.id.clone(), i - 1));
                         ui.close();
                     }
                     if ui
-                        .add_enabled(i < last, egui::Button::new("Move down"))
+                        .add_enabled(i < last, egui::Button::new(crate::i18n::t("Move down")))
                         .clicked()
                     {
                         moved = Some((a.id.clone(), i + 1));
@@ -246,7 +246,7 @@ fn overview(app: &mut App, ui: &mut Ui) {
                         .color(t.icon),
                 );
                 ui.label(
-                    RichText::new("Recent activity")
+                    RichText::new(crate::i18n::t("Recent activity"))
                         .font(semibold(14.0))
                         .color(t.text),
                 );
@@ -259,7 +259,7 @@ fn overview(app: &mut App, ui: &mut Ui) {
             ui.add_space(4.0);
             if app.activity.is_empty() {
                 ui.label(
-                    RichText::new("Nothing yet.")
+                    RichText::new(crate::i18n::t("Nothing yet."))
                         .font(regular(12.5))
                         .color(t.text_faint),
                 );
@@ -438,10 +438,14 @@ fn status_card(app: &mut App, ui: &mut Ui, status: &Status) {
                 |ui| {
                     ui.add_space(6.0);
                     ui.spacing_mut().item_spacing.y = 4.0;
-                    ui.label(RichText::new(title).font(semibold(18.0)).color(t.text));
+                    ui.label(
+                        RichText::new(crate::i18n::t(title))
+                            .font(semibold(18.0))
+                            .color(t.text),
+                    );
                     ui.add(
                         egui::Label::new(
-                            RichText::new(subtitle)
+                            RichText::new(crate::i18n::t(subtitle))
                                 .font(regular(13.0))
                                 .color(t.text_dim),
                         )
@@ -504,23 +508,25 @@ fn accounts_card(app: &mut App, ui: &mut Ui, accounts: &[Account]) {
                         ui.vertical(|ui| {
                             ui.spacing_mut().item_spacing.y = 2.0;
                             ui.label(
-                                RichText::new(format!(
+                                RichText::new(crate::i18n::t(format!(
                                     "{} · {}",
                                     a.name,
                                     provider_label(&a.provider)
-                                ))
+                                )))
                                 .font(medium(13.5))
                                 .color(t.text),
                             );
                             ui.add(
                                 egui::Label::new(
-                                    RichText::new(&line).font(regular(12.0)).color(t.text_dim),
+                                    RichText::new(crate::i18n::t(&line))
+                                        .font(regular(12.0))
+                                        .color(t.text_dim),
                                 )
                                 .truncate(),
                             );
                             ui.add(
                                 egui::Label::new(
-                                    RichText::new(short_path(&a.local_dir))
+                                    RichText::new(crate::i18n::t(short_path(&a.local_dir)))
                                         .font(egui::FontId::monospace(11.0))
                                         .color(t.text_faint),
                                 )
@@ -535,7 +541,7 @@ fn accounts_card(app: &mut App, ui: &mut Ui, accounts: &[Account]) {
                         app.account_tab = AccountTab::Folders;
                     }
                     if secondary(ui, true, &format!("{}  Open", icons::FOLDER_OPEN))
-                        .on_hover_text(format!("Open in {}", file_manager_name()))
+                        .on_hover_text(crate::i18n::t(format!("Open in {}", file_manager_name())))
                         .clicked()
                     {
                         let _ = std::fs::create_dir_all(&a.local_dir);
@@ -586,14 +592,18 @@ fn new_folders_card(app: &mut App, ui: &mut Ui, account: &Account, names: &[Stri
                                 .color(t.icon),
                         );
                         ui.add(
-                            egui::Label::new(RichText::new(name).font(medium(13.5)).color(t.text))
-                                .truncate(),
+                            egui::Label::new(
+                                RichText::new(crate::i18n::t(name))
+                                    .font(medium(13.5))
+                                    .color(t.text),
+                            )
+                            .truncate(),
                         );
                     });
                 },
                 |ui, ()| {
                     if primary(ui, true, &format!("{}  Sync", icons::UPLOAD))
-                        .on_hover_text("Upload this folder and keep it in sync")
+                        .on_hover_text(crate::i18n::t("Upload this folder and keep it in sync"))
                         .clicked()
                     {
                         commands.push(Command::SetKeep {
@@ -603,7 +613,7 @@ fn new_folders_card(app: &mut App, ui: &mut Ui, account: &Account, names: &[Stri
                         });
                     }
                     if secondary(ui, true, "Do not sync")
-                        .on_hover_text("Keep this folder only on this computer")
+                        .on_hover_text(crate::i18n::t("Keep this folder only on this computer"))
                         .clicked()
                     {
                         commands.push(Command::KeepLocalOnly {
@@ -644,7 +654,7 @@ fn path_label(ui: &mut Ui, path: &Path) {
         .show(ui, |ui| {
             ui.add(
                 egui::Label::new(
-                    RichText::new(short_path(path))
+                    RichText::new(crate::i18n::t(short_path(path)))
                         .font(egui::FontId::monospace(11.5))
                         .color(t.text_dim),
                 )
@@ -698,7 +708,7 @@ fn activity_row(ui: &mut Ui, entry: &Entry, names: &HashMap<String, String>) {
         ui.label(RichText::new(icon).font(icon_font(15.0)).color(color));
         ui.with_layout(Layout::right_to_left(Align::Center), |ui| {
             ui.label(
-                RichText::new(&entry.time)
+                RichText::new(crate::i18n::t(&entry.time))
                     .font(regular(12.0))
                     .color(t.text_faint),
             );
@@ -726,20 +736,28 @@ fn activity_row(ui: &mut Ui, entry: &Entry, names: &HashMap<String, String>) {
                 let Some(second) = second else {
                     // A message: one line, centered on the icon.
                     ui.add(
-                        egui::Label::new(RichText::new(&entry.text).font(font).color(t.text))
-                            .truncate(),
+                        egui::Label::new(
+                            RichText::new(crate::i18n::t(&entry.text))
+                                .font(font)
+                                .color(t.text),
+                        )
+                        .truncate(),
                     );
                     return;
                 };
                 ui.vertical(|ui| {
                     ui.spacing_mut().item_spacing.y = 1.0;
                     ui.add(
-                        egui::Label::new(RichText::new(&entry.text).font(font).color(t.text))
-                            .truncate(),
+                        egui::Label::new(
+                            RichText::new(crate::i18n::t(&entry.text))
+                                .font(font)
+                                .color(t.text),
+                        )
+                        .truncate(),
                     );
                     ui.add(
                         egui::Label::new(
-                            RichText::new(second)
+                            RichText::new(crate::i18n::t(second))
                                 .font(regular(11.5))
                                 .color(t.text_faint),
                         )
@@ -768,7 +786,7 @@ fn activity(app: &mut App, ui: &mut Ui) {
         card(ui, |ui| {
             if app.activity.is_empty() {
                 ui.label(
-                    RichText::new("Nothing yet.")
+                    RichText::new(crate::i18n::t("Nothing yet."))
                         .font(regular(13.0))
                         .color(t.text_faint),
                 );
@@ -792,13 +810,17 @@ fn syncing_now_card(ui: &mut Ui, account: &str, s: &Syncing) {
         ui.horizontal(|ui| {
             ui.add(egui::Spinner::new().size(15.0).color(t.accent));
             ui.label(
-                RichText::new(format!("Syncing {account} now"))
+                RichText::new(crate::i18n::t(format!("Syncing {account} now")))
                     .font(semibold(14.0))
                     .color(t.text),
             );
         });
         ui.add_space(2.0);
-        ui.label(RichText::new(&s.text).font(regular(12.5)).color(t.text_dim));
+        ui.label(
+            RichText::new(crate::i18n::t(&s.text))
+                .font(regular(12.5))
+                .color(t.text_dim),
+        );
         ui.add_space(8.0);
         widgets::progress(ui, s.fraction);
         if !s.current.is_empty() {
@@ -830,12 +852,16 @@ fn transfer_row(ui: &mut Ui, tr: &Transfer) {
                 ui.vertical(|ui| {
                     ui.spacing_mut().item_spacing.y = 1.0;
                     ui.add(
-                        egui::Label::new(RichText::new(name).font(medium(13.0)).color(t.text))
-                            .truncate(),
+                        egui::Label::new(
+                            RichText::new(crate::i18n::t(name))
+                                .font(medium(13.0))
+                                .color(t.text),
+                        )
+                        .truncate(),
                     );
                     ui.add(
                         egui::Label::new(
-                            RichText::new(format!("{action} · in {folder}"))
+                            RichText::new(crate::i18n::t(format!("{action} · in {folder}")))
                                 .font(regular(11.5))
                                 .color(t.text_faint),
                         )
@@ -847,7 +873,7 @@ fn transfer_row(ui: &mut Ui, tr: &Transfer) {
         |ui, ()| {
             if let Some(f) = tr.fraction {
                 ui.label(
-                    RichText::new(format!("{:.0}%", f * 100.0))
+                    RichText::new(crate::i18n::t(format!("{:.0}%", f * 100.0)))
                         .font(regular(12.0))
                         .color(t.text_faint),
                 );
@@ -982,6 +1008,36 @@ fn settings(app: &mut App, ui: &mut Ui) {
                     }
                 },
             );
+            widgets::separator(ui);
+            setting_row(
+                ui,
+                "Language",
+                "The language of NimbusCraft. System follows the language of the computer.",
+                |ui, label| {
+                    let current = crate::i18n::Lang::from_code(&s.language);
+                    let name = |l: Option<crate::i18n::Lang>| match l {
+                        Some(l) => l.name().to_string(),
+                        None => crate::i18n::tr("System"),
+                    };
+                    let mut choice = current;
+                    egui::ComboBox::from_id_salt("language")
+                        .selected_text(name(current))
+                        .show_ui(ui, |ui| {
+                            ui.selectable_value(&mut choice, None, name(None));
+                            for l in crate::i18n::ALL {
+                                ui.selectable_value(&mut choice, Some(l), l.name());
+                            }
+                        })
+                        .response
+                        .labelled_by(label);
+                    if choice != current {
+                        let mut prefs = Prefs::from_settings(&s);
+                        prefs.language = choice.map(|l| l.code().to_string()).unwrap_or_default();
+                        crate::i18n::set(choice.unwrap_or_else(crate::i18n::system));
+                        app.engine.send(Command::UpdatePrefs(prefs));
+                    }
+                },
+            );
         });
     });
 }
@@ -1070,10 +1126,10 @@ fn about(app: &mut App, ui: &mut Ui) {
             ui.add_space(6.0);
             if let Some((version, _)) = &app.rclone {
                 ui.label(
-                    RichText::new(format!(
+                    RichText::new(crate::i18n::t(format!(
                         "Bundled rclone {version}{}",
                         app.gpu_name.map(|g| format!(" · {g}")).unwrap_or_default()
-                    ))
+                    )))
                     .font(regular(11.5))
                     .color(t.text_faint),
                 );
@@ -1308,7 +1364,9 @@ fn first_sync_card(app: &mut App, ui: &mut Ui, account: &Account) {
                     app.page = Page::Overview;
                 }
                 if secondary(ui, true, &format!("{}  On demand", icons::CLOUD))
-                    .on_hover_text("Show all files, and download a file only when you open it")
+                    .on_hover_text(crate::i18n::t(
+                        "Show all files, and download a file only when you open it",
+                    ))
                     .clicked()
                 {
                     app.engine.send(Command::SetMode {
@@ -1415,7 +1473,7 @@ fn account_settings(app: &mut App, ui: &mut Ui, account: &Account) {
                         });
                     }
                     if secondary(ui, true, &format!("{}  Open", icons::FOLDER_OPEN))
-                        .on_hover_text(format!("Open in {}", file_manager_name()))
+                        .on_hover_text(crate::i18n::t(format!("Open in {}", file_manager_name())))
                         .clicked()
                     {
                         let _ = std::fs::create_dir_all(&account.local_dir);
@@ -1431,7 +1489,7 @@ fn account_settings(app: &mut App, ui: &mut Ui, account: &Account) {
                     "Only on this computer. This folder does not sync.",
                     |ui, _| {
                         if secondary(ui, true, &format!("{}  Sync", icons::UPLOAD))
-                            .on_hover_text("Upload this folder and keep it in sync")
+                            .on_hover_text(crate::i18n::t("Upload this folder and keep it in sync"))
                             .clicked()
                         {
                             app.engine.send(Command::SetKeep {
@@ -1577,8 +1635,12 @@ fn mode_card(app: &mut App, ui: &mut Ui, account: &Account) {
                             gb: *gb,
                         });
                     }
-                    ui.add(egui::DragValue::new(gb).range(1..=10_000).suffix(" GB"))
-                        .labelled_by(label);
+                    ui.add(
+                        egui::DragValue::new(gb)
+                            .range(1..=10_000)
+                            .suffix(crate::i18n::tr(" GB")),
+                    )
+                    .labelled_by(label);
                 },
             );
         }
@@ -1627,14 +1689,14 @@ fn sign_out_dialog(app: &mut App, ui: &mut Ui, account: &Account) {
             ui.set_width(460.0);
             ui.spacing_mut().item_spacing.y = 8.0;
             ui.label(
-                RichText::new(format!("Sign out of {}?", account.name))
+                RichText::new(crate::i18n::t(format!("Sign out of {}?", account.name)))
                     .font(semibold(18.0))
                     .color(t.text),
             );
             ui.label(
-                RichText::new(format!(
+                RichText::new(crate::i18n::t(format!(
                     "NimbusCraft stops syncing this account. Your files stay in {provider}."
-                ))
+                )))
                 .font(regular(13.0))
                 .color(t.text_dim),
             );
@@ -1672,11 +1734,11 @@ fn sign_out_dialog(app: &mut App, ui: &mut Ui, account: &Account) {
                     .show(ui, |ui| {
                         ui.set_width(ui.available_width());
                         ui.label(
-                            RichText::new(format!(
+                            RichText::new(crate::i18n::t(format!(
                                 "These folders are only on this computer. They go to the \
                                  Trash too: {}.",
                                 local.join(", ")
-                            ))
+                            )))
                             .font(regular(12.5))
                             .color(t.text),
                         );
@@ -1684,9 +1746,11 @@ fn sign_out_dialog(app: &mut App, ui: &mut Ui, account: &Account) {
             }
             if busy && !choice {
                 ui.label(
-                    RichText::new("This account syncs now. Wait until the sync is complete.")
-                        .font(regular(12.5))
-                        .color(t.text_dim),
+                    RichText::new(crate::i18n::t(
+                        "This account syncs now. Wait until the sync is complete.",
+                    ))
+                    .font(regular(12.5))
+                    .color(t.text_dim),
                 );
             }
             ui.add_space(10.0);
@@ -1734,7 +1798,7 @@ fn folder_children(
                 ui.add_space(indent + 24.0);
                 ui.add(egui::Spinner::new().size(14.0).color(t.text_faint));
                 ui.label(
-                    RichText::new("Loading…")
+                    RichText::new(crate::i18n::t("Loading…"))
                         .font(regular(12.5))
                         .color(t.text_faint),
                 );
@@ -1750,8 +1814,12 @@ fn folder_children(
                         .color(t.danger),
                 );
                 ui.add(
-                    egui::Label::new(RichText::new(e).font(regular(12.5)).color(t.danger))
-                        .truncate(),
+                    egui::Label::new(
+                        RichText::new(crate::i18n::t(e))
+                            .font(regular(12.5))
+                            .color(t.danger),
+                    )
+                    .truncate(),
                 );
             });
         }
@@ -1761,7 +1829,7 @@ fn folder_children(
                     ui.set_min_height(38.0);
                     ui.add_space(indent);
                     ui.label(
-                        RichText::new("This account has no folders.")
+                        RichText::new(crate::i18n::t("This account has no folders."))
                             .font(regular(13.0))
                             .color(t.text_faint),
                     );
@@ -1882,9 +1950,11 @@ fn folder_row(
         &format!("Sync {name} to this computer"),
     );
     let toggle = if enabled {
-        toggle.on_hover_text("Sync to this computer")
+        toggle.on_hover_text(crate::i18n::t("Sync to this computer"))
     } else {
-        toggle.on_hover_text("A parent folder syncs, so this folder syncs too")
+        toggle.on_hover_text(crate::i18n::t(
+            "A parent folder syncs, so this folder syncs too",
+        ))
     };
     if toggle.clicked() {
         actions.push(FolderAction::Keep(path.to_string(), !keep.is_on()));
@@ -1910,16 +1980,16 @@ pub fn welcome(app: &mut App, ui: &mut Ui) {
                 ui.add(egui::Image::new(&icon).fit_to_exact_size(vec2(88.0, 88.0)));
                 ui.add_space(18.0);
                 ui.label(
-                    RichText::new("Welcome to NimbusCraft")
+                    RichText::new(crate::i18n::t("Welcome to NimbusCraft"))
                         .font(semibold(26.0))
                         .color(t.text),
                 );
                 ui.add_space(4.0);
                 ui.label(
-                    RichText::new(
+                    RichText::new(crate::i18n::t(
                         "An open source client for OneDrive, Dropbox, Box, and more.\n\
                          Sign in to your first account to start.",
-                    )
+                    ))
                     .font(regular(14.0))
                     .color(t.text_dim),
                 );
@@ -1930,7 +2000,7 @@ pub fn welcome(app: &mut App, ui: &mut Ui) {
                 ui.add_space(18.0);
                 if let Some((version, _)) = &app.rclone {
                     ui.label(
-                        RichText::new(format!("Uses rclone {version}"))
+                        RichText::new(crate::i18n::t(format!("Uses rclone {version}")))
                             .font(regular(11.5))
                             .color(t.text_faint),
                     );
@@ -2093,7 +2163,11 @@ fn sign_in_step(app: &mut App, ui: &mut Ui) {
     };
     ui.horizontal(|ui| {
         ui.add(egui::Spinner::new().size(18.0).color(t.accent));
-        ui.label(RichText::new(text).font(medium(13.5)).color(t.text_dim));
+        ui.label(
+            RichText::new(crate::i18n::t(text))
+                .font(medium(13.5))
+                .color(t.text_dim),
+        );
     });
 }
 
@@ -2116,7 +2190,11 @@ fn form_frame(ui: &mut Ui, add: impl FnOnce(&mut Ui)) {
 fn labelled_field(ui: &mut Ui, label: &str, text: &mut String, password: bool) -> egui::Response {
     let t = Tokens::of(ui);
     let id = ui
-        .label(RichText::new(label).font(medium(13.0)).color(t.text))
+        .label(
+            RichText::new(crate::i18n::t(label))
+                .font(medium(13.0))
+                .color(t.text),
+        )
         .id;
     let width = ui.available_width().min(320.0);
     ui.add_sized(
@@ -2136,9 +2214,18 @@ fn form_note(ui: &mut Ui, icon: &str, title: &str, text: &str) {
         ui.add_space(4.0);
         ui.vertical(|ui| {
             ui.spacing_mut().item_spacing.y = 2.0;
-            ui.label(RichText::new(title).font(medium(13.0)).color(t.text));
+            ui.label(
+                RichText::new(crate::i18n::t(title))
+                    .font(medium(13.0))
+                    .color(t.text),
+            );
             ui.add(
-                egui::Label::new(RichText::new(text).font(regular(12.5)).color(t.text_dim)).wrap(),
+                egui::Label::new(
+                    RichText::new(crate::i18n::t(text))
+                        .font(regular(12.5))
+                        .color(t.text_dim),
+                )
+                .wrap(),
             );
         });
     });
@@ -2169,11 +2256,18 @@ fn password_form(app: &mut App, ui: &mut Ui) {
             return;
         };
         ui.label(
-            RichText::new(format!("Sign in to {label}"))
+            RichText::new(crate::i18n::t(format!("Sign in to {label}")))
                 .font(semibold(15.0))
                 .color(t.text),
         );
-        ui.add(egui::Label::new(RichText::new(*hint).font(regular(13.0)).color(t.text_dim)).wrap());
+        ui.add(
+            egui::Label::new(
+                RichText::new(crate::i18n::t(*hint))
+                    .font(regular(13.0))
+                    .color(t.text_dim),
+            )
+            .wrap(),
+        );
         if computer_wins {
             form_note(
                 ui,
@@ -2243,7 +2337,11 @@ fn sign_in_question(app: &mut App, ui: &mut Ui, name: &str, help: &str, error: &
     form_frame(ui, |ui| {
         widgets::setting_label(ui, title, &text);
         if !error.is_empty() {
-            ui.label(RichText::new(error).font(regular(12.5)).color(t.danger));
+            ui.label(
+                RichText::new(crate::i18n::t(error))
+                    .font(regular(12.5))
+                    .color(t.danger),
+            );
         }
         let field = labelled_field(ui, "Answer", &mut app.sign_in_answer, false);
         let ready = !app.sign_in_answer.trim().is_empty();
@@ -2333,7 +2431,7 @@ fn official_app_steps(ui: &mut Ui) {
         ui.with_layout(Layout::top_down(Align::Min), |ui| {
             ui.spacing_mut().item_spacing.y = 6.0;
             ui.label(
-                RichText::new("Do you use the official app of your cloud?")
+                RichText::new(crate::i18n::t("Do you use the official app of your cloud?"))
                     .font(semibold(13.5))
                     .color(t.text),
             );
@@ -2346,16 +2444,16 @@ fn official_app_steps(ui: &mut Ui) {
             .enumerate()
             {
                 ui.label(
-                    RichText::new(format!("{}. {step}", n + 1))
+                    RichText::new(crate::i18n::t(format!("{}. {step}", n + 1)))
                         .font(regular(12.5))
                         .color(t.text_dim),
                 );
             }
             ui.label(
-                RichText::new(
+                RichText::new(crate::i18n::t(
                     "Do not copy or move files from its folder. \
                      NimbusCraft downloads your files from the cloud.",
-                )
+                ))
                 .font(medium(12.5))
                 .color(t.text),
             );
@@ -2372,17 +2470,23 @@ pub fn fatal(_app: &mut App, ui: &mut Ui, err: &str) {
                 widgets::icon_circle(ui, icons::TRIANGLE_ALERT, 64.0, t.danger, t.danger_soft);
                 ui.add_space(14.0);
                 ui.label(
-                    RichText::new("NimbusCraft cannot start")
+                    RichText::new(crate::i18n::t("NimbusCraft cannot start"))
                         .font(semibold(22.0))
                         .color(t.text),
                 );
                 ui.add_space(6.0);
-                ui.label(RichText::new(err).font(regular(13.0)).color(t.text_dim));
-                ui.add_space(6.0);
                 ui.label(
-                    RichText::new("The installation is not complete. Install NimbusCraft again.")
+                    RichText::new(crate::i18n::t(err))
                         .font(regular(13.0))
                         .color(t.text_dim),
+                );
+                ui.add_space(6.0);
+                ui.label(
+                    RichText::new(crate::i18n::t(
+                        "The installation is not complete. Install NimbusCraft again.",
+                    ))
+                    .font(regular(13.0))
+                    .color(t.text_dim),
                 );
             });
         });

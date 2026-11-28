@@ -109,6 +109,10 @@ pub fn check() -> Result<Option<Update>> {
         .call()
         .context("no connection to GitHub")?;
     let status = resp.status().as_u16();
+    if status == 404 {
+        // The repository has no release yet: nothing is newer.
+        return Ok(None);
+    }
     if status != 200 {
         bail!("GitHub answered with HTTP {status}");
     }
