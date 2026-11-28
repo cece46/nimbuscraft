@@ -412,6 +412,9 @@ struct Engine {
     /// The names in the root of each mount at the last check. A deletion
     /// in the root leaves no path to find the account (`mount_of`).
     mount_roots: HashMap<String, HashSet<String>>,
+    /// When `mount_roots` was read last. Between two reads, the operations
+    /// of the log keep it up to date.
+    roots_read: Option<Instant>,
     /// The sign-in that runs. Only one runs at a time.
     signing_in: Option<SignInRun>,
     /// When rclone stopped by itself, in the last `RCLONE_EXIT_WINDOW`.
@@ -513,6 +516,7 @@ impl Engine {
             vfs_log: None,
             transfers_seen: None,
             mount_roots: HashMap::new(),
+            roots_read: None,
             log_offset: fs::metadata(Settings::log_file()).map_or(0, |m| m.len()),
             signing_in: None,
             rclone_exits: Vec::new(),
@@ -1660,7 +1664,7 @@ impl Engine {
         self.check_rclone();
         self.check_update();
         // A mount does not wait for a sync of a different account.
-        if !self.restart_rclone && self.last_mount_check.elapsed() >= Duration::from_secs(5) {
+        if !self.restart_rclone && self.last_mount_check.elapsed() >= Duration::from_secs(10) {
             self.last_mount_check = Instant::now();
             self.ensure_mounts();
             self.report_mount_transfers();
@@ -2440,12 +2444,34 @@ impl Engine {
                     path,
                 },
             };
+            // Keep the list of the root up to date until the next read.
+            if let Some(names) = self.mount_roots.get_mut(&id) {
+                match &change.kind {
+                    ChangeKind::FolderCreated | ChangeKind::Renamed
+                        if !change.path.contains('/') =>
+                    {
+                        names.insert(change.path.clone());
+                    }
+                    ChangeKind::DeletedOnline if !change.path.contains('/') => {
+                        names.remove(&change.path);
+                    }
+                    _ => {}
+                }
+            }
             changes.entry(id).or_default().push(change);
         }
         for (account, changes) in changes {
             self.emit.send(Event::FilesChanged { account, changes });
         }
-        // The roots now, for the deletions of the next check.
+        // The roots, for the deletions in the root. A read of a root goes to
+        // the provider when its list is older than a minute: once a minute.
+        if self
+            .roots_read
+            .is_some_and(|t| t.elapsed() < Duration::from_secs(60))
+        {
+            return;
+        }
+        self.roots_read = Some(Instant::now());
         let mounted = self.mounted();
         self.mount_roots = self
             .settings
