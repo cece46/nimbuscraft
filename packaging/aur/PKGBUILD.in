@@ -8,7 +8,7 @@ pkgver=@VERSION@
 pkgrel=1
 pkgdesc="Light, private, open source replacement for the apps of OneDrive, Dropbox, Box, and more"
 arch=('x86_64' 'aarch64')
-url="https://nimbuscraft.fabrizioballiano.com/"
+url="https://github.com/cece46/nimbuscraft"
 # NimbusCraft: MIT or Apache-2.0. Included: rclone (MIT), Inter (OFL-1.1),
 # Lucide icons (ISC).
 license=('MIT OR Apache-2.0' 'MIT' 'OFL-1.1' 'ISC')

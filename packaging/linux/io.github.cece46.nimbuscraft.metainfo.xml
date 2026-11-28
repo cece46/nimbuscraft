@@ -47,22 +47,26 @@
   <screenshots>
     <screenshot type="default">
       <caption>The accounts and their status</caption>
-      <image>https://nimbuscraft.fabrizioballiano.com/screenshots/overview.png</image>
+      <image>https://raw.githubusercontent.com/cece46/nimbuscraft/main/docs/screenshots/overview.png</image>
     </screenshot>
     <screenshot>
       <caption>Add an account of OneDrive, Dropbox, iCloud Drive, MEGA, or another cloud</caption>
-      <image>https://nimbuscraft.fabrizioballiano.com/screenshots/add-account.png</image>
+      <image>https://raw.githubusercontent.com/cece46/nimbuscraft/main/docs/screenshots/add-account.png</image>
     </screenshot>
     <screenshot>
       <caption>Select the folders that sync to this computer</caption>
-      <image>https://nimbuscraft.fabrizioballiano.com/screenshots/account-folders.png</image>
+      <image>https://raw.githubusercontent.com/cece46/nimbuscraft/main/docs/screenshots/account-folders.png</image>
+    </screenshot>
+    <screenshot>
+      <caption>On demand: all files show, and a file downloads when you open it</caption>
+      <image>https://raw.githubusercontent.com/cece46/nimbuscraft/main/docs/screenshots/account-on-demand-settings.png</image>
     </screenshot>
     <screenshot>
       <caption>Each file that a sync changed</caption>
-      <image>https://nimbuscraft.fabrizioballiano.com/screenshots/activity.png</image>
+      <image>https://raw.githubusercontent.com/cece46/nimbuscraft/main/docs/screenshots/activity.png</image>
     </screenshot>
   </screenshots>
-  <url type="homepage">https://nimbuscraft.fabrizioballiano.com/</url>
+  <url type="homepage">https://github.com/cece46/nimbuscraft</url>
   <url type="bugtracker">https://github.com/cece46/nimbuscraft/issues</url>
   <url type="vcs-browser">https://github.com/cece46/nimbuscraft</url>
   <content_rating type="oars-1.1"/>
