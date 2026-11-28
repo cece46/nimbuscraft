@@ -1,4 +1,4 @@
-//! Only one DriveCraft runs at a time.
+//! Only one NimbusCraft runs at a time.
 //!
 //! Two instances would share the rclone session file: the second one stops
 //! the rclone of the first one (`stop_previous`), also during a sync. So the
@@ -80,7 +80,7 @@ mod tests {
 
     #[test]
     fn a_second_start_asks_the_first_to_show_its_window() {
-        let dir = std::env::temp_dir().join(format!("drivecraft-instance-{}", std::process::id()));
+        let dir = std::env::temp_dir().join(format!("nimbuscraft-instance-{}", std::process::id()));
         let _ = std::fs::remove_dir_all(&dir);
 
         let Start::First(guard, mut request) = start(&dir).unwrap() else {

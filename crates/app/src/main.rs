@@ -1,5 +1,5 @@
-//! The DriveCraft desktop UI. This is a thin egui layer on top of
-//! `drivecraft-core`. It holds no sync logic. It only sends commands.
+//! The NimbusCraft desktop UI. This is a thin egui layer on top of
+//! `nimbuscraft-core`. It holds no sync logic. It only sends commands.
 
 // A release build on Windows opens no console window.
 #![cfg_attr(not(debug_assertions), windows_subsystem = "windows")]
@@ -19,10 +19,10 @@ use std::path::{Path, PathBuf};
 use std::sync::Arc;
 use std::sync::mpsc::{Receiver, channel};
 
-use drivecraft_core::{
+use eframe::egui::{self, ViewportCommand};
+use nimbuscraft_core::{
     Account, ChangeKind, Command, EngineHandle, Event, FileChange, Settings, SignInStep, Transfer,
 };
-use eframe::egui::{self, ViewportCommand};
 
 use crate::tray::{Tray, TrayAction, TrayState};
 
@@ -30,17 +30,17 @@ fn main() -> eframe::Result {
     let dir = Settings::dir();
     let (guard, show_request) = match instance::start(&dir) {
         Ok(instance::Start::First(guard, request)) => (Some(guard), Some(request)),
-        // The running DriveCraft shows its window.
+        // The running NimbusCraft shows its window.
         Ok(instance::Start::Other) => return Ok(()),
         Err(e) => {
-            eprintln!("Cannot check for a running DriveCraft: {e}");
+            eprintln!("Cannot check for a running NimbusCraft: {e}");
             (None, None)
         }
     };
     let gpu = gpu::choose(&dir);
     let backends = gpu.as_ref().map(gpu::Probe::backends);
     let start_again = gpu.as_ref().is_some_and(|p| !p.tried_all());
-    // After a start at login, DriveCraft waits in the tray. On Wayland, winit
+    // After a start at login, NimbusCraft waits in the tray. On Wayland, winit
     // cannot hide the window, so there the window starts minimized.
     let autostart = std::env::args().any(|a| a == autostart::ARG);
     let hidden = autostart && tray::hides_window();
@@ -48,9 +48,9 @@ fn main() -> eframe::Result {
     let icon = art::render(art::APP_ICON, 256);
     let options = eframe::NativeOptions {
         viewport: egui::ViewportBuilder::default()
-            .with_title("DriveCraft")
+            .with_title("NimbusCraft")
             // On Linux, the desktop file and the icon have this name.
-            .with_app_id("io.github.fballiano.drivecraft")
+            .with_app_id("io.github.cece46.nimbuscraft")
             .with_inner_size([980.0, 660.0])
             .with_min_inner_size([780.0, 540.0])
             .with_visible(!hidden)
@@ -63,7 +63,7 @@ fn main() -> eframe::Result {
         ..Default::default()
     };
     let result = eframe::run_native(
-        "DriveCraft",
+        "NimbusCraft",
         options,
         Box::new(move |cc| Ok(Box::new(App::new(cc, show_request, gpu, autostart)))),
     );
@@ -73,7 +73,7 @@ fn main() -> eframe::Result {
         && start_again
     {
         eprintln!(
-            "The window cannot start ({e}). DriveCraft starts again with a different GPU backend."
+            "The window cannot start ({e}). NimbusCraft starts again with a different GPU backend."
         );
         drop(guard);
         if let Ok(exe) = std::env::current_exe() {
@@ -240,7 +240,7 @@ struct App {
     tray: Option<Tray>,
     tray_rx: Receiver<TrayAction>,
     quitting: bool,
-    /// True while the window is on screen. On macOS, DriveCraft has a Dock
+    /// True while the window is on screen. On macOS, NimbusCraft has a Dock
     /// icon only then. `dock_icon` is the state that macOS has now.
     window_visible: bool,
     /// True while the window has the focus, and the moment it lost it.
@@ -265,7 +265,7 @@ struct App {
     /// The answer to `SignInStep::Question`, while the user types it.
     sign_in_answer: String,
     /// A newer release, until the user selects "Not now".
-    update: Option<drivecraft_core::update::Update>,
+    update: Option<nimbuscraft_core::update::Update>,
     /// Per account, by id.
     trees: HashMap<String, Tree>,
     storage: HashMap<String, (u64, u64)>,
@@ -287,6 +287,10 @@ struct App {
     /// The account that waits for a second click on "Sign out".
     /// The sign-out dialog, while it is open.
     sign_out: Option<SignOut>,
+    /// The account that waits for a confirmation to go on demand.
+    mode_confirm: Option<String>,
+    /// The cache size in the Account tab, while the user edits it.
+    form_cache: Option<(String, u64)>,
     /// A provider that needs a value before the sign-in, and the value.
     add_field: Option<(String, String)>,
 
@@ -321,9 +325,9 @@ impl App {
         cc.egui_ctx.set_theme(appearance.preference());
 
         let ctx = cc.egui_ctx.clone();
-        let build_rclone = PathBuf::from(env!("DRIVECRAFT_BUILD_RCLONE"));
+        let build_rclone = PathBuf::from(env!("NIMBUSCRAFT_BUILD_RCLONE"));
         let engine =
-            drivecraft_core::spawn(Arc::new(move || ctx.request_repaint()), Some(build_rclone));
+            nimbuscraft_core::spawn(Arc::new(move || ctx.request_repaint()), Some(build_rclone));
 
         let (tray_tx, tray_rx) = channel();
         let tray = match tray::create(cc.egui_ctx.clone(), tray_tx) {
@@ -392,6 +396,8 @@ impl App {
             form_interval: 10,
             form_name: None,
             sign_out: None,
+            mode_confirm: None,
+            form_cache: None,
             add_field: None,
             show_request: None,
             gpu: None,
@@ -605,7 +611,7 @@ impl App {
         self.apply_autostart();
     }
 
-    /// Registers or removes the start at login. DriveCraft registers only
+    /// Registers or removes the start at login. NimbusCraft registers only
     /// while at least one account exists: without an account, a start at
     /// login has nothing to sync.
     fn apply_autostart(&mut self) {
@@ -665,10 +671,10 @@ impl App {
             .unwrap_or(Status::UpToDate)
     }
 
-    /// The folder that "Open DriveCraft folder" opens: `~/DriveCraft`, or the
+    /// The folder that "Open NimbusCraft folder" opens: `~/NimbusCraft`, or the
     /// folder of the only account if it is somewhere else.
     fn drive_folder(&self) -> Option<PathBuf> {
-        let root = dirs_home().map(|h| drivecraft_core::settings::accounts_root(&h))?;
+        let root = dirs_home().map(|h| nimbuscraft_core::settings::accounts_root(&h))?;
         match self.accounts() {
             [] => None,
             [only] if !only.local_dir.starts_with(&root) => Some(only.local_dir.clone()),
@@ -697,7 +703,7 @@ impl App {
         }
     }
 
-    /// Hides the window. DriveCraft continues in the tray. On Wayland, winit
+    /// Hides the window. NimbusCraft continues in the tray. On Wayland, winit
     /// cannot hide a window, so there the window is minimized.
     fn hide_window(&mut self, ctx: &egui::Context) {
         if tray::hides_window() {
@@ -744,8 +750,8 @@ impl App {
             }
         }
 
-        // Closing the window hides it (on Wayland, minimizes it). DriveCraft
-        // continues in the tray. Without a tray, closing it stops DriveCraft.
+        // Closing the window hides it (on Wayland, minimizes it). NimbusCraft
+        // continues in the tray. Without a tray, closing it stops NimbusCraft.
         if ctx.input(|i| i.viewport().close_requested()) && self.tray.is_some() && !self.quitting {
             ctx.send_viewport_cmd(ViewportCommand::CancelClose);
             self.hide_window(ctx);
@@ -801,7 +807,7 @@ impl eframe::App for App {
     fn logic(&mut self, ctx: &egui::Context, _frame: &mut eframe::Frame) {
         self.handle_events();
         self.handle_tray(ctx);
-        // A second start of DriveCraft asks this one to show its window.
+        // A second start of NimbusCraft asks this one to show its window.
         if let Some(request) = &mut self.show_request {
             if request.take() {
                 self.show_window(ctx);
@@ -854,7 +860,7 @@ impl eframe::App for App {
 
 /// On macOS, shows the Dock icon while the window is open, so the window
 /// is in Command-Tab and has a menu bar. With the window closed,
-/// DriveCraft is only in the menu bar, like OneDrive.
+/// NimbusCraft is only in the menu bar, like OneDrive.
 #[cfg(target_os = "macos")]
 fn set_dock_icon(visible: bool) {
     use objc2::MainThreadMarker;
@@ -927,7 +933,7 @@ pub fn human_bytes(n: u64) -> String {
 }
 
 /// Renders each page with demo data to `target/screenshots/*.png`.
-/// Run it with `cargo test -p drivecraft screenshots -- --ignored`.
+/// Run it with `cargo test -p nimbuscraft screenshots -- --ignored`.
 #[cfg(test)]
 mod preview {
     use super::*;
@@ -943,7 +949,7 @@ mod preview {
             id: "onedrive".into(),
             name: "Personal".into(),
             provider: "onedrive".into(),
-            local_dir: home.join("DriveCraft/Personal"),
+            local_dir: home.join("NimbusCraft/Personal"),
             pinned: ["Documents".to_string(), "Photos/2026".to_string()].into(),
             pending_pin: ["Projects".to_string()].into(),
             local_only: ["Scratch".to_string()].into(),
@@ -955,7 +961,7 @@ mod preview {
             id: "onedrive-2".into(),
             name: "Work".into(),
             provider: "onedrive".into(),
-            local_dir: home.join("DriveCraft/Work"),
+            local_dir: home.join("NimbusCraft/Work"),
             pending_pin: ["Clients".to_string(), "Templates".to_string()].into(),
             awaiting_selection: true,
             ..Account::default()
@@ -964,13 +970,23 @@ mod preview {
             id: "dropbox".into(),
             name: "Dropbox".into(),
             provider: "dropbox".into(),
-            local_dir: home.join("DriveCraft/Dropbox"),
+            local_dir: home.join("NimbusCraft/Dropbox"),
             pinned: ["Camera Uploads".to_string()].into(),
             needs_resync: false,
             ..Account::default()
         };
+        let pcloud = Account {
+            id: "pcloud".into(),
+            name: "pCloud".into(),
+            provider: "pcloud".into(),
+            local_dir: home.join("NimbusCraft/pCloud"),
+            mode: nimbuscraft_core::Mode::OnDemand,
+            cache_max_gb: 10,
+            needs_resync: false,
+            ..Account::default()
+        };
         app.settings = Some(Settings {
-            accounts: vec![personal, work, dropbox],
+            accounts: vec![personal, work, dropbox, pcloud],
             ..Settings::default()
         });
         app.form_interval = 10;
@@ -1028,7 +1044,7 @@ mod preview {
         }
         let personal_id = Some("onedrive".to_string());
         for (kind, account, text) in [
-            (EntryKind::Info, None, "DriveCraft started."),
+            (EntryKind::Info, None, "NimbusCraft started."),
             (
                 EntryKind::Info,
                 Some("onedrive-2".to_string()),
@@ -1131,7 +1147,7 @@ mod preview {
     }
 
     /// The frames of `docs/demo.gif`: one more account, from the sign-in to the end of its first sync.
-    /// Run it with `cargo test -p drivecraft demo_frames -- --ignored`, then `scripts/demo-gif.sh`.
+    /// Run it with `cargo test -p nimbuscraft demo_frames -- --ignored`, then `scripts/demo-gif.sh`.
     #[test]
     #[ignore = "writes PNG files; run on demand"]
     fn demo_frames() {
@@ -1226,6 +1242,15 @@ mod preview {
                 trash: true,
             });
             shoot("account-sign-out", confirm, dark);
+            let on_demand = || Page::Account("pcloud".into());
+            shoot("account-on-demand-folders", demo_app(on_demand()), dark);
+            let mut od = demo_app(on_demand());
+            od.account_tab = AccountTab::Account;
+            shoot("account-on-demand-settings", od, dark);
+            let mut ask = demo_app(personal());
+            ask.account_tab = AccountTab::Account;
+            ask.mode_confirm = Some("onedrive".into());
+            shoot("account-mode-confirm", ask, dark);
             shoot(
                 "account-first-sync",
                 demo_app(Page::Account("onedrive-2".into())),
@@ -1288,9 +1313,9 @@ mod preview {
             };
             shoot("overview-sign-in", expired(Page::Overview), dark);
             let mut update = demo_synced(Page::Overview);
-            update.update = Some(drivecraft_core::update::Update {
+            update.update = Some(nimbuscraft_core::update::Update {
                 version: "1.0.0".into(),
-                url: "https://github.com/fballiano/drivecraft/releases/latest".into(),
+                url: "https://github.com/cece46/nimbuscraft/releases/latest".into(),
             });
             shoot("overview-update", update, dark);
             shoot("account-sign-in", expired(personal()), dark);

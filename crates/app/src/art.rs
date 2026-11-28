@@ -54,14 +54,14 @@ mod tests {
     /// Writes the macOS icon set for the app bundle. To update the icon:
     ///
     /// ```text
-    /// cargo test -p drivecraft app_icon_set -- --ignored
-    /// iconutil -c icns target/DriveCraft.iconset -o crates/app/assets/DriveCraft.icns
+    /// cargo test -p nimbuscraft app_icon_set -- --ignored
+    /// iconutil -c icns target/NimbusCraft.iconset -o crates/app/assets/NimbusCraft.icns
     /// ```
     #[test]
     #[ignore = "writes PNG files; run on demand"]
     fn app_icon_set() {
         let dir = std::path::Path::new(env!("CARGO_MANIFEST_DIR"))
-            .join("../../target/DriveCraft.iconset");
+            .join("../../target/NimbusCraft.iconset");
         std::fs::create_dir_all(&dir).unwrap();
         for size in [16, 32, 128, 256, 512] {
             for (scale, suffix) in [(1, ""), (2, "@2x")] {

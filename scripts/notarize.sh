@@ -1,8 +1,8 @@
 #!/usr/bin/env bash
-# Has Apple notarize a signed DriveCraft.app, staples the ticket to it, and
+# Has Apple notarize a signed NimbusCraft.app, staples the ticket to it, and
 # makes its zip again.
 #
-#   scripts/notarize.sh <path/DriveCraft.app> <dist/DriveCraft-....zip>
+#   scripts/notarize.sh <path/NimbusCraft.app> <dist/NimbusCraft-....zip>
 #
 # Needs an App Store Connect API key in the environment:
 #   NOTARY_KEY_P8_BASE64   the .p8 key, in base64

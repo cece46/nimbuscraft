@@ -1,7 +1,7 @@
 //! The storage use of an iCloud account.
 //!
 //! The iCloud backend of rclone has no "about", so `operations/about` fails.
-//! DriveCraft then asks the endpoint that the iCloud website uses, with the
+//! NimbusCraft then asks the endpoint that the iCloud website uses, with the
 //! session that rclone saved in the rclone file (the `cookies` option). The
 //! request only reads. It does not change the session, and it needs no
 //! password.

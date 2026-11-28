@@ -1,7 +1,7 @@
 //! Differences inside a Flatpak sandbox.
 //!
 //! Flatpak points `XDG_CONFIG_HOME` and `XDG_DATA_HOME` into
-//! `~/.var/app/<app id>`. The settings of DriveCraft can stay there, but the
+//! `~/.var/app/<app id>`. The settings of NimbusCraft can stay there, but the
 //! configuration of other cloud clients and the Trash stay in the folders of
 //! the host.
 
@@ -10,7 +10,7 @@ use std::path::{Path, PathBuf};
 
 use anyhow::{Context, Result, bail};
 
-/// True when DriveCraft runs in a Flatpak sandbox.
+/// True when NimbusCraft runs in a Flatpak sandbox.
 pub fn is_sandboxed() -> bool {
     Path::new("/.flatpak-info").exists()
 }

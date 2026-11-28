@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Writes the AUR package drivecraft-bin (PKGBUILD and .SRCINFO) for a
+# Writes the AUR package nimbuscraft-bin (PKGBUILD and .SRCINFO) for a
 # version, from the two Linux packages of that version.
 #
 #   scripts/aur.sh <version> <folder with the Linux tar.gz files> <output folder>
@@ -20,7 +20,7 @@ case "$version" in *-*)
     ;;
 esac
 
-sha() { sha256sum "$dist/DriveCraft-$version-$1.tar.gz" | cut -d' ' -f1; }
+sha() { sha256sum "$dist/NimbusCraft-$version-$1.tar.gz" | cut -d' ' -f1; }
 x64=$(sha linux-x64)
 arm64=$(sha linux-arm64)
 

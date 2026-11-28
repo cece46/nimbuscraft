@@ -8,7 +8,7 @@ set -euo pipefail
 
 cd "$(dirname "$0")/.."
 rm -rf target/demo-frames
-cargo test -p drivecraft demo_frames -- --ignored
+cargo test -p nimbuscraft demo_frames -- --ignored
 # One frame each 2.5 seconds; the animation repeats forever. Lossless WebP
 # at the full size of the frames (2 pixels for each point), so the text is
 # sharp on high-density displays, with all colors. The page shows it at

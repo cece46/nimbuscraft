@@ -1,6 +1,6 @@
 //! The folders of other cloud clients on this computer.
 //!
-//! DriveCraft refuses these folders: two clients that sync the same folder
+//! NimbusCraft refuses these folders: two clients that sync the same folder
 //! can delete files. On macOS the current apps of OneDrive, Google Drive,
 //! Dropbox, and Box keep their folders in `~/Library/CloudStorage`, which
 //! `check_local_dir` refuses already.
@@ -160,7 +160,7 @@ mod tests {
 
     #[test]
     fn abraunegg_folder_reads_sync_dir_or_uses_the_default() {
-        let base = std::env::temp_dir().join("drivecraft-abraunegg-test");
+        let base = std::env::temp_dir().join("nimbuscraft-abraunegg-test");
         let _ = fs::remove_dir_all(&base);
         let home = PathBuf::from("/home/demo");
         let config = base.join("onedrive");

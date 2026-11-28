@@ -6,7 +6,7 @@
 set -euo pipefail
 
 cd "$(dirname "$0")/.."
-cargo test -p drivecraft screenshots -- --ignored
+cargo test -p nimbuscraft screenshots -- --ignored
 tmp=$(mktemp -d)
 trap 'rm -rf "$tmp"' EXIT
 fonts=crates/app/assets/fonts
@@ -19,7 +19,7 @@ magick "$tmp/shot.png" \( +clone -background black -shadow 60x24+0+16 \) +swap \
 magick -size 2400x1600 radial-gradient:'#3A3270'-'#111112' -crop 1280x640+950+600 +repage "$tmp/bg.png"
 magick "$tmp/bg.png" \
   \( docs/icon.png -resize 104x104 \) -geometry +68+146 -composite \
-  -font "$fonts/Inter-SemiBold.ttf" -fill '#ECECF0' -pointsize 68 -annotate +70+330 'DriveCraft' \
+  -font "$fonts/Inter-SemiBold.ttf" -fill '#ECECF0' -pointsize 68 -annotate +70+330 'NimbusCraft' \
   -font "$fonts/Inter-Regular.ttf" -fill '#A0A0AA' -pointsize 26 \
   -annotate +72+385 'Light, private, open source.' -annotate +72+421 'Replaces the official cloud apps.' \
   -font "$fonts/Inter-Medium.ttf" -fill '#D6D0FF' -pointsize 22 -annotate +72+490 'macOS  ·  Windows  ·  Linux' \

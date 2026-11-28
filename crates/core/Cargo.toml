@@ -1,6 +1,6 @@
 [package]
-name = "drivecraft-core"
-description = "Sync logic and rclone control for DriveCraft. The core has no UI code."
+name = "nimbuscraft-core"
+description = "Sync logic and rclone control for NimbusCraft. The core has no UI code."
 version.workspace = true
 edition.workspace = true
 license.workspace = true

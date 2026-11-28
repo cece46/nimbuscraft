@@ -4,23 +4,23 @@
 #
 #   scripts/windows-installer.sh dist
 #
-# For dist/DriveCraft-<version>-windows-<arch>.zip, it writes
-# dist/DriveCraft-<version>-windows-<arch>-setup.exe.
+# For dist/NimbusCraft-<version>-windows-<arch>.zip, it writes
+# dist/NimbusCraft-<version>-windows-<arch>-setup.exe.
 set -euo pipefail
 
 dist=${1:?"Give the folder with the Windows zip files."}
 root=$(cd "$(dirname "$0")/.." && pwd)
 shopt -s nullglob
-zips=("$dist"/DriveCraft-*-windows-*.zip)
+zips=("$dist"/NimbusCraft-*-windows-*.zip)
 if [ ${#zips[@]} -eq 0 ]; then
     echo "No Windows zip file in $dist." >&2
     exit 1
 fi
 
 for zip in "${zips[@]}"; do
-    name=$(basename "$zip" .zip)          # DriveCraft-0.1.2-windows-x64
+    name=$(basename "$zip" .zip)          # NimbusCraft-0.1.2-windows-x64
     arch=${name##*-windows-}              # x64 or arm64
-    version=${name#DriveCraft-}
+    version=${name#NimbusCraft-}
     version=${version%-windows-*}         # 0.1.2
     work="$root/target/installer/$arch"
     rm -rf "$work"
@@ -29,8 +29,8 @@ for zip in "${zips[@]}"; do
     # Git Bash changes arguments that look like paths. /D is not a path.
     MSYS_NO_PATHCONV=1 iscc /Q \
         "/DVersion=$version" "/DArch=$arch" \
-        "/DSource=$(cygpath -w "$work/DriveCraft")" \
+        "/DSource=$(cygpath -w "$work/NimbusCraft")" \
         "/DOutput=$(cygpath -w "$(cd "$dist" && pwd)")" \
-        "$(cygpath -w "$root/packaging/windows/drivecraft.iss")"
+        "$(cygpath -w "$root/packaging/windows/nimbuscraft.iss")"
     echo "$dist/$name-setup.exe"
 done

@@ -1,9 +1,9 @@
-//! The cloud providers that DriveCraft can add as accounts.
+//! The cloud providers that NimbusCraft can add as accounts.
 //!
 //! Most providers are rclone backends with a sign-in in the browser
 //! (OAuth), so `rclone config create <id> <backend> <options>` is the whole
 //! setup. Some need one value from the user first (`Provider::field`).
-//! Some sign in with a password and a code in DriveCraft (`SignIn::Password`).
+//! Some sign in with a password and a code in NimbusCraft (`SignIn::Password`).
 //! bisync needs modification times that rclone can set, or hashes (see
 //! https://rclone.org/overview/). A provider without them (Mega) has
 //! `computer_wins`: this computer is the master of the account.
@@ -26,15 +26,27 @@ pub struct Provider {
     /// local version of each different file, a conflict keeps both versions,
     /// and an online change that keeps the size is not found.
     pub computer_wins: bool,
+    /// Top-level folders with an encryption of the provider that rclone
+    /// cannot read: pCloud Crypto, the OneDrive Personal Vault. rclone sees
+    /// only encrypted names, and a file that rclone writes into such a
+    /// folder damages it. NimbusCraft never syncs or mounts them; the
+    /// official app or the website of the provider opens them.
+    pub vaults: &'static [&'static str],
+}
+
+/// The vaults of a provider (`Provider::vaults`). None for an unknown
+/// provider.
+pub fn vaults(provider_id: &str) -> &'static [&'static str] {
+    provider(provider_id).map_or(&[], |p| p.vaults)
 }
 
 /// How the user signs in to a provider.
 pub enum SignIn {
     /// On the website of the provider, in the browser (OAuth).
     Browser,
-    /// With a user name and a password in DriveCraft, and then a code that
+    /// With a user name and a password in NimbusCraft, and then a code that
     /// the provider sends. The password goes to rclone through its local
-    /// API, never on a command line. After the sign-in, DriveCraft removes
+    /// API, never on a command line. After the sign-in, NimbusCraft removes
     /// it from the rclone file: rclone continues with the session of the
     /// provider. When the provider ends that session, the user signs in
     /// again (`Account::needs_sign_in`).
@@ -86,6 +98,7 @@ pub const PROVIDERS: &[Provider] = &[
         available: true,
         field: None,
         sign_in: SignIn::Browser,
+        vaults: &["Personal Vault"],
         computer_wins: false,
     },
     Provider {
@@ -102,6 +115,7 @@ pub const PROVIDERS: &[Provider] = &[
         available: false,
         field: None,
         sign_in: SignIn::Browser,
+        vaults: &[],
         computer_wins: false,
     },
     Provider {
@@ -111,6 +125,7 @@ pub const PROVIDERS: &[Provider] = &[
         available: true,
         field: None,
         sign_in: SignIn::Browser,
+        vaults: &[],
         computer_wins: false,
     },
     Provider {
@@ -120,6 +135,7 @@ pub const PROVIDERS: &[Provider] = &[
         available: true,
         field: None,
         sign_in: SignIn::Browser,
+        vaults: &[],
         computer_wins: false,
     },
     Provider {
@@ -129,6 +145,7 @@ pub const PROVIDERS: &[Provider] = &[
         available: true,
         field: None,
         sign_in: SignIn::Browser,
+        vaults: &["Crypto Folder"],
         computer_wins: false,
     },
     Provider {
@@ -144,6 +161,7 @@ pub const PROVIDERS: &[Provider] = &[
             check: digits,
         }),
         sign_in: SignIn::Browser,
+        vaults: &[],
         computer_wins: false,
     },
     Provider {
@@ -153,6 +171,7 @@ pub const PROVIDERS: &[Provider] = &[
         available: true,
         field: None,
         sign_in: SignIn::Browser,
+        vaults: &[],
         computer_wins: false,
     },
     Provider {
@@ -162,6 +181,7 @@ pub const PROVIDERS: &[Provider] = &[
         available: true,
         field: None,
         sign_in: SignIn::Browser,
+        vaults: &[],
         computer_wins: false,
     },
     Provider {
@@ -182,6 +202,7 @@ pub const PROVIDERS: &[Provider] = &[
             code: None,
             session_keys: &[],
         },
+        vaults: &[],
         computer_wins: false,
     },
     Provider {
@@ -199,6 +220,7 @@ pub const PROVIDERS: &[Provider] = &[
             session_keys: &["session_id", "master_key"],
         },
         // rclone cannot set modification times on MEGA.
+        vaults: &[],
         computer_wins: true,
     },
 ];

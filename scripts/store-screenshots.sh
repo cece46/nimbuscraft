@@ -8,7 +8,7 @@
 set -euo pipefail
 
 cd "$(dirname "$0")/.."
-cargo test -p drivecraft screenshots -- --ignored
+cargo test -p nimbuscraft screenshots -- --ignored
 for page in overview add-account account-folders activity; do
     magick "target/screenshots/$page-light.png" -strip "docs/screenshots/$page.png"
 done

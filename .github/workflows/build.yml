@@ -1,37 +1,13 @@
 name: Build
 
-# Each push builds and tests DriveCraft for macOS, Windows, and Linux.
-# A tag `v*` also publishes a release with all packages, and points the cask
-# Casks/drivecraft.rb in fballiano/homebrew-tap at it:
-#
-#   brew tap fballiano/tap
-#   brew trust --tap fballiano/tap
-#   brew install --cask drivecraft
-#
-# The tap needs the secret TAP_DEPLOY_KEY: a deploy key with write access to
-# fballiano/homebrew-tap only.
-#
-# A release also updates these channels. Each step runs only when its secret
-# is set:
-#
-#   secret    SCOOP_DEPLOY_KEY     a deploy key with write access to
-#                                  fballiano/scoop-bucket only
-#   secret    AUR_SSH_PRIVATE_KEY  the SSH key of the AUR account that
-#                                  maintains drivecraft-bin
-#   secret    WINGET_TOKEN         a classic token with the public_repo scope,
-#                                  for pull requests to microsoft/winget-pkgs
-#                                  (after the first version is in winget-pkgs)
-#
-# Flathub builds the Flatpak itself. For a tag, the flatpak job uploads the
-# artifact flathub-files (from `scripts/flatpak.sh flathub <tag>`). Copy its
-# files into a pull request in the Flathub repository of
-# io.github.fballiano.drivecraft.
+# Each push builds and tests NimbusCraft for macOS, Windows, and Linux.
+# A tag `v*` also publishes a GitHub release with all packages.
 #
 # macOS signature: for a tag and for a manual run (Actions -> Build -> Run
 # workflow), the app gets a Developer ID signature and Apple notarizes it.
 # This needs the same settings as Shellyard. To set them, run in a terminal:
 #
-#   ~/Projects/shellyard/Scripts/setup-signing.sh fballiano/drivecraft
+#   (set the variables and secrets below in the repository settings)
 #
 #   variable  APPLE_TEAM_ID              the ten-character Team ID
 #   secret    DEVELOPER_ID_P12_BASE64    the Developer ID Application
@@ -176,7 +152,7 @@ jobs:
         env:
           NAME: ${{ matrix.name }}
         run: |
-          APP="target/package.noindex/$NAME/DriveCraft.app"
+          APP="target/package.noindex/$NAME/NimbusCraft.app"
           for binary in "$APP/Contents/MacOS/"*; do
             echo "== $binary"
             details="$(codesign -dvv "$binary" 2>&1)"
@@ -195,10 +171,10 @@ jobs:
           NOTARY_KEY_P8_BASE64: ${{ secrets.NOTARY_KEY_P8_BASE64 }}
           NOTARY_KEY_ID: ${{ secrets.NOTARY_KEY_ID }}
           NOTARY_ISSUER_ID: ${{ secrets.NOTARY_ISSUER_ID }}
-        run: scripts/notarize.sh "target/package.noindex/$NAME/DriveCraft.app" dist/DriveCraft-*-"$NAME".zip
+        run: scripts/notarize.sh "target/package.noindex/$NAME/NimbusCraft.app" dist/NimbusCraft-*-"$NAME".zip
       - uses: actions/upload-artifact@v7
         with:
-          name: drivecraft-${{ matrix.name }}
+          name: nimbuscraft-${{ matrix.name }}
           path: dist/*
           if-no-files-found: error
 
@@ -214,7 +190,7 @@ jobs:
       - uses: actions/checkout@v7
       - uses: actions/download-artifact@v8
         with:
-          pattern: drivecraft-windows-*
+          pattern: nimbuscraft-windows-*
           path: dist
           merge-multiple: true
       - name: Install Inno Setup
@@ -229,7 +205,7 @@ jobs:
         run: scripts/windows-installer.sh dist
       - uses: actions/upload-artifact@v7
         with:
-          name: drivecraft-windows-installers
+          name: nimbuscraft-windows-installers
           path: dist/*-setup.exe
           if-no-files-found: error
 
@@ -262,8 +238,8 @@ jobs:
         run: |
           flatpak-builder --user --install-deps-from=flathub --force-clean --disable-rofiles-fuse \
             --repo=target/flatpak-repo target/flatpak-build \
-            packaging/flatpak/io.github.fballiano.drivecraft.yml
-          flatpak build-bundle target/flatpak-repo flatpak-test.flatpak io.github.fballiano.drivecraft
+            packaging/flatpak/io.github.cece46.nimbuscraft.yml
+          flatpak build-bundle target/flatpak-repo flatpak-test.flatpak io.github.cece46.nimbuscraft
       # The checks of the Flathub review. A failure here does not stop the
       # build, but shows what Flathub can ask to change.
       - name: Run the Flathub linter
@@ -272,7 +248,7 @@ jobs:
           flatpak install --user -y --noninteractive flathub org.flatpak.Builder
           lint() { flatpak run --command=flatpak-builder-lint org.flatpak.Builder "$@"; }
           status=0
-          lint manifest packaging/flatpak/io.github.fballiano.drivecraft.yml || status=1
+          lint manifest packaging/flatpak/io.github.cece46.nimbuscraft.yml || status=1
           lint repo target/flatpak-repo || status=1
           exit $status
       - uses: actions/upload-artifact@v7
@@ -290,28 +266,28 @@ jobs:
       - uses: actions/checkout@v7
       - uses: actions/download-artifact@v8
         with:
-          name: drivecraft-linux-x64
+          name: nimbuscraft-linux-x64
           path: dist
       - name: Build the package in Arch Linux
         run: |
           set -euo pipefail
           # makepkg takes no "-" in a version, so the check uses 0.0.0.
-          mv dist/DriveCraft-*-linux-x64.tar.gz dist/DriveCraft-0.0.0-linux-x64.tar.gz
-          cp dist/DriveCraft-0.0.0-linux-x64.tar.gz dist/DriveCraft-0.0.0-linux-arm64.tar.gz
+          mv dist/NimbusCraft-*-linux-x64.tar.gz dist/NimbusCraft-0.0.0-linux-x64.tar.gz
+          cp dist/NimbusCraft-0.0.0-linux-x64.tar.gz dist/NimbusCraft-0.0.0-linux-arm64.tar.gz
           docker run --rm -v "$PWD:/src:ro" archlinux:base-devel bash -euo pipefail -c '
             pacman -Syu --noconfirm --needed namcap >/dev/null
             useradd -m builder
             mkdir /work && chown builder /work
             su builder -c "/src/scripts/aur.sh 0.0.0 /src/dist /work/pkg"
-            cp /src/dist/DriveCraft-0.0.0-linux-x64.tar.gz /work/pkg/ && chown builder /work/pkg/*
+            cp /src/dist/NimbusCraft-0.0.0-linux-x64.tar.gz /work/pkg/ && chown builder /work/pkg/*
             su builder -c "cd /work/pkg && makepkg --nodeps --noconfirm"
-            pkg=$(ls /work/pkg/drivecraft-bin-*.pkg.tar.zst)
+            pkg=$(ls /work/pkg/nimbuscraft-bin-*.pkg.tar.zst)
             namcap /work/pkg/PKGBUILD "$pkg"
-            for f in usr/bin/drivecraft usr/lib/drivecraft/drivecraft usr/lib/drivecraft/rclone \
-                     usr/share/applications/io.github.fballiano.drivecraft.desktop \
-                     usr/share/metainfo/io.github.fballiano.drivecraft.metainfo.xml \
-                     usr/share/icons/hicolor/256x256/apps/io.github.fballiano.drivecraft.png \
-                     usr/share/licenses/drivecraft-bin/LICENSE-MIT; do
+            for f in usr/bin/nimbuscraft usr/lib/nimbuscraft/nimbuscraft usr/lib/nimbuscraft/rclone \
+                     usr/share/applications/io.github.cece46.nimbuscraft.desktop \
+                     usr/share/metainfo/io.github.cece46.nimbuscraft.metainfo.xml \
+                     usr/share/icons/hicolor/256x256/apps/io.github.cece46.nimbuscraft.png \
+                     usr/share/licenses/nimbuscraft-bin/LICENSE-MIT; do
               bsdtar -tf "$pkg" | grep -qx "$f" || { echo "::error::$f is missing in the package"; exit 1; }
             done
             echo "The package has all files."
@@ -328,7 +304,7 @@ jobs:
       - uses: actions/checkout@v7
       - uses: actions/download-artifact@v8
         with:
-          name: drivecraft-linux-x64
+          name: nimbuscraft-linux-x64
           path: dist
       - name: Install the sessions
         run: |
@@ -337,8 +313,8 @@ jobs:
             xvfb openbox wmctrl xdotool x11-utils imagemagick python3-gi gir1.2-glib-2.0
       - name: Test
         run: |
-          tar -C dist -xzf dist/DriveCraft-*-linux-x64.tar.gz
-          scripts/tray-test/run.sh dist/DriveCraft/drivecraft target/tray-test
+          tar -C dist -xzf dist/NimbusCraft-*-linux-x64.tar.gz
+          scripts/tray-test/run.sh dist/NimbusCraft/nimbuscraft target/tray-test
       - uses: actions/upload-artifact@v7
         if: always()
         with:
@@ -352,16 +328,11 @@ jobs:
     runs-on: ubuntu-24.04
     permissions:
       contents: write
-    # The steps for Scoop, the AUR, and winget run only when their secret is set.
-    env:
-      SCOOP_DEPLOY_KEY: ${{ secrets.SCOOP_DEPLOY_KEY }}
-      AUR_SSH_PRIVATE_KEY: ${{ secrets.AUR_SSH_PRIVATE_KEY }}
-      WINGET_TOKEN: ${{ secrets.WINGET_TOKEN }}
     steps:
       - uses: actions/checkout@v7
       - uses: actions/download-artifact@v8
         with:
-          pattern: drivecraft-*
+          pattern: nimbuscraft-*
           path: dist
           merge-multiple: true
       - name: Create the release
@@ -373,145 +344,4 @@ jobs:
         run: |
           scripts/release-notes.sh "${TAG#v}" > notes.md
           gh release create "$TAG" dist/* --repo "$GITHUB_REPOSITORY" \
-            --title "DriveCraft ${TAG#v}" --notes-file notes.md --generate-notes
-
-      # The cask lives in fballiano/homebrew-tap. The secret TAP_DEPLOY_KEY is
-      # a deploy key with write access to that repository only.
-      - name: Check out the Homebrew tap
-        uses: actions/checkout@v7
-        with:
-          repository: fballiano/homebrew-tap
-          ssh-key: ${{ secrets.TAP_DEPLOY_KEY }}
-          path: homebrew-tap
-
-      # The workflow writes the whole cask, so the first release creates it.
-      - name: Point the cask at the release
-        working-directory: homebrew-tap
-        env:
-          TAG: ${{ github.ref_name }}
-        run: |
-          set -euo pipefail
-          VERSION="${TAG#v}"
-          ARM_SHA=$(sha256sum "../dist/DriveCraft-$VERSION-macos-arm64.zip" | cut -d' ' -f1)
-          INTEL_SHA=$(sha256sum "../dist/DriveCraft-$VERSION-macos-x64.zip" | cut -d' ' -f1)
-          cat > Casks/drivecraft.rb <<EOF
-          # The release workflow of fballiano/drivecraft writes this file.
-          cask "drivecraft" do
-            arch arm: "arm64", intel: "x64"
-
-            version "$VERSION"
-            sha256 arm:   "$ARM_SHA",
-                   intel: "$INTEL_SHA"
-
-            url "https://github.com/fballiano/drivecraft/releases/download/v#{version}/DriveCraft-#{version}-macos-#{arch}.zip"
-            name "DriveCraft"
-            desc "Open source replacement for the OneDrive, Dropbox, and Box apps"
-            homepage "https://drivecraft.fabrizioballiano.com/"
-
-            depends_on :macos
-
-            app "DriveCraft.app"
-
-            # The start at login (autostart.rs).
-            uninstall launchctl: "io.github.fballiano.drivecraft",
-                      delete:    "~/Library/LaunchAgents/io.github.fballiano.drivecraft.plist"
-
-            # Only the settings. The synced files in ~/DriveCraft stay.
-            zap trash: "~/Library/Application Support/drivecraft"
-          end
-          EOF
-          if git diff --quiet && [ -z "$(git status --porcelain)" ]; then
-            echo "The tap already holds version $VERSION."
-            exit 0
-          fi
-          git config user.name "github-actions[bot]"
-          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
-          git add Casks/drivecraft.rb
-          git commit -m "Point drivecraft at $VERSION"
-          # Another application can push to the tap at the same time.
-          for _ in 1 2 3; do
-            if git push origin HEAD:main; then exit 0; fi
-            git pull --rebase origin main
-          done
-          exit 1
-
-      # The Scoop bucket fballiano/scoop-bucket. The secret SCOOP_DEPLOY_KEY is
-      # a deploy key with write access to that repository only.
-      - name: Check out the Scoop bucket
-        if: env.SCOOP_DEPLOY_KEY != ''
-        uses: actions/checkout@v7
-        with:
-          repository: fballiano/scoop-bucket
-          ssh-key: ${{ secrets.SCOOP_DEPLOY_KEY }}
-          path: scoop-bucket
-      - name: Point the Scoop manifest at the release
-        if: env.SCOOP_DEPLOY_KEY != ''
-        working-directory: scoop-bucket
-        env:
-          TAG: ${{ github.ref_name }}
-        run: |
-          set -euo pipefail
-          VERSION="${TAG#v}"
-          X64=$(sha256sum "../dist/DriveCraft-$VERSION-windows-x64.zip" | cut -d' ' -f1)
-          ARM64=$(sha256sum "../dist/DriveCraft-$VERSION-windows-arm64.zip" | cut -d' ' -f1)
-          mkdir -p bucket
-          sed -e "s/@VERSION@/$VERSION/g" -e "s/@SHA256_X64@/$X64/" -e "s/@SHA256_ARM64@/$ARM64/" \
-            ../packaging/scoop/drivecraft.json.in > bucket/drivecraft.json
-          if [ -z "$(git status --porcelain)" ]; then
-            echo "The bucket already holds version $VERSION."
-            exit 0
-          fi
-          git config user.name "github-actions[bot]"
-          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
-          git add bucket/drivecraft.json
-          git commit -m "drivecraft: Update to version $VERSION"
-          for _ in 1 2 3; do
-            if git push origin HEAD:main; then exit 0; fi
-            git pull --rebase origin main
-          done
-          exit 1
-
-      # The AUR package drivecraft-bin. The secret AUR_SSH_PRIVATE_KEY is the
-      # SSH key of the AUR account that maintains it.
-      - name: Push drivecraft-bin to the AUR
-        if: env.AUR_SSH_PRIVATE_KEY != ''
-        env:
-          TAG: ${{ github.ref_name }}
-        run: |
-          set -euo pipefail
-          VERSION="${TAG#v}"
-          # makepkg makes .SRCINFO; it runs only in Arch Linux.
-          docker run --rm -v "$PWD:/src" archlinux:base-devel bash -euo pipefail -c "
-            useradd -m builder && mkdir /work && chown builder /work
-            su builder -c '/src/scripts/aur.sh $VERSION /src/dist /work/aur'
-            mkdir -p /src/target/aur && cp /work/aur/PKGBUILD /work/aur/.SRCINFO /src/target/aur/
-          "
-          mkdir -p ~/.ssh
-          echo "$AUR_SSH_PRIVATE_KEY" > ~/.ssh/aur
-          chmod 600 ~/.ssh/aur
-          ssh-keyscan -t ed25519 aur.archlinux.org >> ~/.ssh/known_hosts
-          export GIT_SSH_COMMAND="ssh -i ~/.ssh/aur -o IdentitiesOnly=yes"
-          git clone ssh://aur@aur.archlinux.org/drivecraft-bin.git aur-repo
-          cp target/aur/PKGBUILD target/aur/.SRCINFO aur-repo/
-          cd aur-repo
-          if [ -z "$(git status --porcelain)" ]; then
-            echo "The AUR already holds version $VERSION."
-            exit 0
-          fi
-          git config user.name "github-actions[bot]"
-          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
-          git add PKGBUILD .SRCINFO
-          git commit -m "Update to $VERSION"
-          git push origin HEAD:master
-
-      # winget: a pull request to microsoft/winget-pkgs, from the fork of the
-      # owner of the token. This works only after the first version of
-      # FabrizioBalliano.DriveCraft is in winget-pkgs (scripts/winget.sh).
-      - name: Send the new version to winget
-        if: env.WINGET_TOKEN != ''
-        uses: vedantmgoyal9/winget-releaser@v2
-        with:
-          identifier: FabrizioBalliano.DriveCraft
-          release-tag: ${{ github.ref_name }}
-          installers-regex: '-setup\.exe$'
-          token: ${{ secrets.WINGET_TOKEN }}
+            --title "NimbusCraft ${TAG#v}" --notes-file notes.md --generate-notes

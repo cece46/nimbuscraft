@@ -2,7 +2,7 @@
 # Tests the Linux tray icon in a Wayland session (sway, headless) and in an
 # X11 session (Xvfb with Openbox), each with its own D-Bus session bus.
 #
-#   scripts/tray-test/run.sh <drivecraft binary> <output folder> [wayland|x11]
+#   scripts/tray-test/run.sh <nimbuscraft binary> <output folder> [wayland|x11]
 #
 # It needs sway, grim, Xvfb, openbox, wmctrl, xdotool, ImageMagick, and
 # python3-gi (see the Dockerfile). On macOS, use scripts/tray-test.sh.
@@ -19,7 +19,7 @@ wayland() {
 output HEADLESS-1 resolution 1280x800
 bar {
     position top
-    status_command while :; do echo DriveCraft tray test; sleep 60; done
+    status_command while :; do echo NimbusCraft tray test; sleep 60; done
 }
 EOF
     WLR_BACKENDS=headless WLR_RENDERER=pixman WLR_LIBINPUT_NO_DEVICES=1 \

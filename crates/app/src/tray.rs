@@ -1,13 +1,13 @@
 //! The tray icon (the menu bar icon on macOS).
 //!
-//! - A left click opens the DriveCraft window, or hides it when it is in front.
-//! - A right click shows a menu: status, Sync now, Open DriveCraft folder, Quit.
+//! - A left click opens the NimbusCraft window, or hides it when it is in front.
+//! - A right click shows a menu: status, Sync now, Open NimbusCraft folder, Quit.
 //!
 //! macOS and Windows use the `tray-icon` crate. Linux uses `ksni`: a
 //! StatusNotifierItem on D-Bus, without GTK. KDE Plasma, Cinnamon, XFCE,
 //! MATE, Budgie, LXQt, and Ubuntu show it. Plain GNOME shows it only with
 //! the AppIndicator extension. Without a tray, `create` returns an error,
-//! and DriveCraft works without a tray.
+//! and NimbusCraft works without a tray.
 
 use std::sync::mpsc::Sender;
 
@@ -36,9 +36,9 @@ pub enum TrayState {
     Idle,
 }
 
-/// True when DriveCraft can hide its window and show it again from the
+/// True when NimbusCraft can hide its window and show it again from the
 /// tray. On Linux, winit cannot hide a window on Wayland, so there the
-/// window stays open, and closing it stops DriveCraft.
+/// window stays open, and closing it stops NimbusCraft.
 pub fn hides_window() -> bool {
     #[cfg(target_os = "linux")]
     {
@@ -93,11 +93,11 @@ mod imp {
     }
 
     pub fn create(ctx: egui::Context, tx: Sender<TrayAction>) -> Result<Tray, String> {
-        let open = MenuItem::with_id("open", "Open DriveCraft", true, None);
+        let open = MenuItem::with_id("open", "Open NimbusCraft", true, None);
         let status = MenuItem::with_id("status", "Starting…", false, None);
         let sync = MenuItem::with_id("sync", "Sync now", true, None);
-        let drive = MenuItem::with_id("drive", "Open DriveCraft folder", true, None);
-        let quit = MenuItem::with_id("quit", "Quit DriveCraft", true, None);
+        let drive = MenuItem::with_id("drive", "Open NimbusCraft folder", true, None);
+        let quit = MenuItem::with_id("quit", "Quit NimbusCraft", true, None);
         let menu = Menu::new();
         menu.append_items(&[
             &open,
@@ -113,7 +113,7 @@ mod imp {
         let builder = TrayIconBuilder::new()
             .with_menu(Box::new(menu))
             .with_menu_on_left_click(false)
-            .with_tooltip("DriveCraft");
+            .with_tooltip("NimbusCraft");
         // macOS draws a template icon in the menu bar color (light or dark).
         #[cfg(target_os = "macos")]
         let builder = builder.with_icon_templated(icon_for(TrayState::Idle));
@@ -168,7 +168,7 @@ mod imp {
                 let _ = self.icon.set_icon(Some(icon_for(state)));
             }
             self.status.set_text(text);
-            let _ = self.icon.set_tooltip(Some(format!("DriveCraft – {text}")));
+            let _ = self.icon.set_tooltip(Some(format!("NimbusCraft – {text}")));
             self.shown = Some((state, text.to_string()));
         }
     }
@@ -226,11 +226,11 @@ mod imp {
 
     impl ksni::Tray for Item {
         fn id(&self) -> String {
-            "io.github.fballiano.drivecraft".into()
+            "io.github.cece46.nimbuscraft".into()
         }
 
         fn title(&self) -> String {
-            "DriveCraft".into()
+            "NimbusCraft".into()
         }
 
         /// The left click: show the window, or hide it when it is in front.
@@ -244,7 +244,7 @@ mod imp {
 
         fn tool_tip(&self) -> ToolTip {
             ToolTip {
-                title: "DriveCraft".into(),
+                title: "NimbusCraft".into(),
                 description: self.status.clone(),
                 ..Default::default()
             }
@@ -260,7 +260,7 @@ mod imp {
                 .into()
             };
             vec![
-                item("Open DriveCraft", TrayAction::Open),
+                item("Open NimbusCraft", TrayAction::Open),
                 MenuItem::Separator,
                 StandardItem {
                     label: self.status.clone(),
@@ -269,9 +269,9 @@ mod imp {
                 }
                 .into(),
                 item("Sync now", TrayAction::SyncNow),
-                item("Open DriveCraft folder", TrayAction::OpenDrive),
+                item("Open NimbusCraft folder", TrayAction::OpenDrive),
                 MenuItem::Separator,
-                item("Quit DriveCraft", TrayAction::Quit),
+                item("Quit NimbusCraft", TrayAction::Quit),
             ]
         }
     }
@@ -286,7 +286,7 @@ mod imp {
         // A Flatpak cannot own the D-Bus name `org.kde.StatusNotifierItem-*`.
         // Without a StatusNotifierWatcher, spawn returns an error.
         let handle = item
-            .disable_dbus_name(drivecraft_core::flatpak::is_sandboxed())
+            .disable_dbus_name(nimbuscraft_core::flatpak::is_sandboxed())
             .spawn()
             .map_err(|e| e.to_string())?;
         Ok(Tray {

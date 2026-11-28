@@ -1,8 +1,8 @@
 //! The graphics backend of the window, with a fallback after a crash.
 //!
-//! A GPU driver can crash DriveCraft at the start. For example, the Vulkan
+//! A GPU driver can crash NimbusCraft at the start. For example, the Vulkan
 //! driver of some Intel GPUs on Windows (igvk64.dll). The process cannot
-//! catch such a crash, so DriveCraft writes the backend to `gpu.txt` in the
+//! catch such a crash, so NimbusCraft writes the backend to `gpu.txt` in the
 //! settings folder before the window opens, and confirms it when the window
 //! works. If a start finds a backend that is not confirmed, the last run
 //! crashed with it, and this start uses the next backend in `ORDER`.
@@ -120,7 +120,7 @@ impl Probe {
     }
 
     /// True when each backend failed once in this series of starts. Then
-    /// a start without a GPU device does not start DriveCraft again.
+    /// a start without a GPU device does not start NimbusCraft again.
     pub fn tried_all(&self) -> bool {
         self.tries >= ORDER.len()
     }

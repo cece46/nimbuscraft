@@ -16,13 +16,14 @@ use std::time::{Duration, Instant};
 use anyhow::{Context, Result, bail};
 use serde_json::{Value, json};
 
+use crate::mount;
 use crate::providers::{SignIn, provider_label};
 use crate::rclone::{
     Rclone, command as rclone_command, config_section, default_config_file, find_binary,
     write_private,
 };
 use crate::settings::{
-    Account, Settings, check_local_dir, filters_match_last_resync, is_safe_relative,
+    Account, Mode, Settings, check_local_dir, filters_match_last_resync, is_safe_relative,
     new_account_dir, nfc,
 };
 use crate::signin::{ConfigStep, SignInStep, config_step, expired};
@@ -67,6 +68,21 @@ pub enum Command {
     KeepLocalOnly {
         account: String,
         name: String,
+    },
+    /// Changes how an account puts its files on this computer. To go on
+    /// demand, an account that synced runs a last sync, then its local copy
+    /// goes to the Trash and rclone mounts the account on the empty folder.
+    /// To go back to sync, the account unmounts when no change waits to go
+    /// to the cloud; then the user selects the folders again.
+    SetMode {
+        account: String,
+        mode: Mode,
+    },
+    /// The maximum size of the cache of an account on demand, in GB.
+    /// The account mounts again with the new size.
+    SetCacheSize {
+        account: String,
+        gb: u64,
     },
     /// Syncs all accounts now, one after the other.
     SyncNow,
@@ -179,7 +195,7 @@ pub enum Event {
         account: Option<String>,
         text: String,
     },
-    /// A newer release of DriveCraft exists (`update::check`).
+    /// A newer release of NimbusCraft exists (`update::check`).
     UpdateAvailable(crate::update::Update),
 }
 
@@ -228,7 +244,7 @@ pub fn spawn(notify: Notify, build_rclone: Option<PathBuf>) -> EngineHandle {
     let (ev_tx, ev_rx) = channel();
     let self_tx = cmd_tx.clone();
     let thread = thread::Builder::new()
-        .name("drivecraft-engine".into())
+        .name("nimbuscraft-engine".into())
         .spawn(move || {
             let emit = Emitter { tx: ev_tx, notify };
             match Engine::start(emit.clone(), self_tx, build_rclone) {
@@ -276,7 +292,7 @@ struct Runtime {
     last_ok: bool,
     /// The new local folders that the UI shows. See `check_local_folders`.
     new_folders: Option<Vec<String>>,
-    /// True after DriveCraft released a stale bisync lock, until a sync
+    /// True after NimbusCraft released a stale bisync lock, until a sync
     /// succeeds. It releases a lock only once in a row.
     lock_released: bool,
 }
@@ -350,9 +366,16 @@ struct Engine {
     /// as soon as no sync runs.
     restart_rclone: bool,
     last_folder_check: Instant,
+    last_mount_check: Instant,
     /// The account that signs out after its last sync, and moves its folder
     /// to the Trash. See `Command::RemoveAccount`.
     removing: Option<String>,
+    /// The account that goes on demand after its last sync. See
+    /// `Command::SetMode`.
+    switching: Option<String>,
+    /// The last failed mount of each account. `ensure_mounts` tries again
+    /// after `MOUNT_RETRY`.
+    mount_failed: HashMap<String, Instant>,
     /// The sign-in that runs. Only one runs at a time.
     signing_in: Option<SignInRun>,
     /// When rclone stopped by itself, in the last `RCLONE_EXIT_WINDOW`.
@@ -362,11 +385,14 @@ struct Engine {
     last_update_check: Option<Instant>,
 }
 
+/// The time before a failed mount tries again.
+const MOUNT_RETRY: Duration = Duration::from_secs(60);
+
 /// The time between two update checks.
 const UPDATE_INTERVAL: Duration = Duration::from_secs(24 * 60 * 60);
 
 /// rclone can stop by itself, for example when security software ends the
-/// process. DriveCraft starts it again, but not more than
+/// process. NimbusCraft starts it again, but not more than
 /// `MAX_RCLONE_EXITS` times in `RCLONE_EXIT_WINDOW`.
 const MAX_RCLONE_EXITS: usize = 3;
 const RCLONE_EXIT_WINDOW: Duration = Duration::from_secs(10 * 60);
@@ -422,7 +448,7 @@ impl Engine {
             emit.send(Event::Log {
                 account: None,
                 text: format!(
-                    "DriveCraft now has its own rclone configuration file. \
+                    "NimbusCraft now has its own rclone configuration file. \
                      It copied these accounts into it: {}.",
                     copied.join(", ")
                 ),
@@ -443,7 +469,10 @@ impl Engine {
             runtimes,
             restart_rclone: false,
             last_folder_check: Instant::now(),
+            last_mount_check: Instant::now(),
             removing: None,
+            switching: None,
+            mount_failed: HashMap::new(),
             signing_in: None,
             rclone_exits: Vec::new(),
             update_wanted: crate::update::wanted(),
@@ -454,7 +483,7 @@ impl Engine {
     fn run(&mut self, rx: Receiver<Command>) {
         self.emit.send(Event::Settings(self.settings.clone()));
         if let Some(remotes) = self.list_remotes() {
-            // An account whose remote is not in the rclone file of DriveCraft
+            // An account whose remote is not in the rclone file of NimbusCraft
             // cannot sync. The user signs in again; the folder stays.
             let missing: Vec<Account> = self
                 .settings
@@ -467,7 +496,7 @@ impl Engine {
                 self.error(
                     None,
                     format!(
-                        "The account \"{}\" is not set up in DriveCraft. Sign in again. \
+                        "The account \"{}\" is not set up in NimbusCraft. Sign in again. \
                          Its folder {} stays on this computer.",
                         a.name,
                         a.local_dir.display()
@@ -481,6 +510,7 @@ impl Engine {
         self.forget_stale_passwords();
         self.refresh_about_all();
         self.check_all_local_folders();
+        self.ensure_mounts();
         loop {
             match rx.recv_timeout(Duration::from_millis(500)) {
                 Ok(Command::Shutdown) | Err(RecvTimeoutError::Disconnected) => break,
@@ -552,6 +582,10 @@ impl Engine {
                     self.check_local_folders(&account);
                 }
             }
+            Command::SetMode { account, mode } => self.report(|s| s.set_mode(&account, mode)),
+            Command::SetCacheSize { account, gb } => {
+                self.report(|s| s.set_cache_size(&account, gb))
+            }
             Command::SyncNow => {
                 for r in self.runtimes.values_mut() {
                     r.last_sync = None;
@@ -578,7 +612,7 @@ impl Engine {
 
     // ----- accounts -----
 
-    /// The remotes in the rclone file of DriveCraft, or None if rclone fails.
+    /// The remotes in the rclone file of NimbusCraft, or None if rclone fails.
     fn list_remotes(&mut self) -> Option<Vec<String>> {
         match self.rc.call("config/listremotes", json!({})) {
             Ok(v) => {
@@ -601,7 +635,10 @@ impl Engine {
 
     fn connect_account(&mut self, provider: String, value: Option<String>) {
         let Some(p) = crate::providers::provider(&provider).filter(|p| p.available) else {
-            self.error(None, format!("DriveCraft does not support \"{provider}\"."));
+            self.error(
+                None,
+                format!("NimbusCraft does not support \"{provider}\"."),
+            );
             return;
         };
         if !matches!(p.sign_in, SignIn::Browser) {
@@ -767,7 +804,10 @@ impl Engine {
         let Some(p) =
             crate::providers::provider(&provider).filter(|p| p.available || account.is_some())
         else {
-            self.error(None, format!("DriveCraft does not support \"{provider}\"."));
+            self.error(
+                None,
+                format!("NimbusCraft does not support \"{provider}\"."),
+            );
             return;
         };
         let SignIn::Password {
@@ -1031,10 +1071,10 @@ impl Engine {
         }
     }
 
-    /// A sign-in that did not end (DriveCraft quit or crashed during it) can
-    /// leave a password in the rclone file. At each start, DriveCraft
+    /// A sign-in that did not end (NimbusCraft quit or crashed during it) can
+    /// leave a password in the rclone file. At each start, NimbusCraft
     /// removes it, and removes the remote of a new account that never
-    /// connected. So the promise "DriveCraft does not save your password"
+    /// connected. So the promise "NimbusCraft does not save your password"
     /// holds also after a crash.
     fn forget_stale_passwords(&mut self) {
         let Ok(dump) = self.rc.call("config/dump", json!({})) else {
@@ -1164,8 +1204,9 @@ impl Engine {
         let Some(account) = self.settings.account(id).cloned() else {
             return Ok(());
         };
-        if !trash_folder {
-            return self.remove_account(id, false);
+        if !trash_folder || account.is_on_demand() {
+            // On demand, the folder holds no copies: only the cache does.
+            return self.remove_account(id, trash_folder);
         }
         if account.needs_sign_in && !account.awaiting_selection {
             bail!(
@@ -1180,7 +1221,7 @@ impl Engine {
             if !empty {
                 bail!(
                     "\"{}\" never synced, so the files in {} are not online. \
-                     DriveCraft keeps the folder. Sign out with \"Keep the folder\".",
+                     NimbusCraft keeps the folder. Sign out with \"Keep the folder\".",
                     account.name,
                     account.local_dir.display()
                 );
@@ -1191,7 +1232,7 @@ impl Engine {
         self.log(
             Some(id),
             format!(
-                "DriveCraft syncs \"{}\" one last time. Then it signs out and moves the \
+                "NimbusCraft syncs \"{}\" one last time. Then it signs out and moves the \
                  folder to the Trash.",
                 account.name
             ),
@@ -1208,7 +1249,12 @@ impl Engine {
         let Some(account) = self.settings.account(id).cloned() else {
             return Ok(());
         };
-        let trashed = trash_folder && account.local_dir.exists();
+        if account.is_on_demand() {
+            self.unmount(&account)?;
+            // The empty mount point goes. A folder with files stays.
+            let _ = fs::remove_dir(&account.local_dir);
+        }
+        let trashed = trash_folder && !account.is_on_demand() && account.local_dir.exists();
         if trashed {
             // The same checks as before each sync: never the home folder,
             // the disk root, or a folder of a different app or account.
@@ -1219,7 +1265,7 @@ impl Engine {
             )?;
             move_to_trash(&account.local_dir).with_context(|| {
                 format!(
-                    "Cannot move {} to the Trash. DriveCraft did not sign out",
+                    "Cannot move {} to the Trash. NimbusCraft did not sign out",
                     account.local_dir.display()
                 )
             })?;
@@ -1288,6 +1334,17 @@ impl Engine {
                 bail!("Wait until the sync is complete, then change the folder.");
             }
             check_local_dir(&local_dir, &home(), &others)?;
+            if account.is_on_demand() {
+                if !mount::is_empty_dir(&local_dir) {
+                    bail!(
+                        "{} is not empty. An account on demand needs an empty folder.",
+                        local_dir.display()
+                    );
+                }
+                self.unmount(&account)?;
+                let _ = fs::remove_dir(&account.local_dir);
+                self.mount_failed.remove(id);
+            }
             // The old folder stays as it is. The next sync fills the new folder.
             if let Some(a) = self.settings.account_mut(id) {
                 a.local_dir = local_dir.clone();
@@ -1351,7 +1408,7 @@ impl Engine {
         self.error(
             None,
             format!(
-                "rclone stopped ({status}). DriveCraft starts it again. The details are in {}.",
+                "rclone stopped ({status}). NimbusCraft starts it again. The details are in {}.",
                 log.display()
             ),
         );
@@ -1359,9 +1416,9 @@ impl Engine {
     }
 
     /// bisync refuses to start when an earlier run left its lock file, for
-    /// example after a crash or a quit during a sync. Only one DriveCraft
+    /// example after a crash or a quit during a sync. Only one NimbusCraft
     /// runs, and it runs one sync at a time, so the lock is stale unless its
-    /// process still runs. DriveCraft writes an expired time into the lock:
+    /// process still runs. NimbusCraft writes an expired time into the lock:
     /// then bisync recovers with its own rules (`recover`). Returns true
     /// when the sync can start again.
     fn release_stale_lock(&mut self, id: &str, error: &str) -> bool {
@@ -1395,7 +1452,7 @@ impl Engine {
         runtime.lock_released = true;
         self.log(
             Some(id),
-            "An earlier sync stopped before its end and left a lock. DriveCraft releases \
+            "An earlier sync stopped before its end and left a lock. NimbusCraft releases \
              it and syncs again."
                 .into(),
         );
@@ -1419,6 +1476,8 @@ impl Engine {
                 for r in self.runtimes.values_mut() {
                     r.last_sync = None;
                 }
+                self.mount_failed.clear();
+                self.ensure_mounts();
             }
             Err(e) => self.emit.send(Event::Fatal(format!("{e:#}"))),
         }
@@ -1453,7 +1512,7 @@ impl Engine {
             }
             Err(e) => format!("{e:#}"),
         };
-        // rclone cannot read the storage of iCloud: DriveCraft asks Apple
+        // rclone cannot read the storage of iCloud: NimbusCraft asks Apple
         // with the saved session, on a thread of its own.
         if account.provider == "iclouddrive"
             && e.contains("doesn't support about")
@@ -1508,6 +1567,11 @@ impl Engine {
                     .collect()
             })
             .unwrap_or_default();
+        if path.is_empty() {
+            // A vault never syncs, so it does not show in the folder list.
+            let vaults = crate::providers::vaults(&account.provider);
+            names.retain(|n| !vaults.contains(&n.as_str()));
+        }
         names.sort_by_key(|n| n.to_lowercase());
         Ok(names)
     }
@@ -1523,6 +1587,11 @@ impl Engine {
     fn tick(&mut self) {
         self.check_rclone();
         self.check_update();
+        // A mount does not wait for a sync of a different account.
+        if !self.restart_rclone && self.last_mount_check.elapsed() >= Duration::from_secs(5) {
+            self.last_mount_check = Instant::now();
+            self.ensure_mounts();
+        }
         if self.sync.is_some() {
             self.poll_job();
             return;
@@ -1533,6 +1602,19 @@ impl Engine {
         }
         if self.last_folder_check.elapsed() >= Duration::from_secs(5) {
             self.check_all_local_folders();
+        }
+        // An account that goes on demand syncs one last time first.
+        if let Some(id) = self.switching.clone() {
+            if self
+                .settings
+                .account(&id)
+                .is_none_or(|a| a.is_on_demand() || a.awaiting_selection || a.needs_sign_in)
+            {
+                self.switching = None;
+            } else {
+                self.start_sync(&id);
+                return;
+            }
         }
         // An account that signs out syncs first, before the others.
         if let Some(id) = self.removing.clone() {
@@ -1556,6 +1638,7 @@ impl Engine {
             };
             !a.awaiting_selection
                 && !a.needs_sign_in
+                && !a.is_on_demand()
                 && (r.last_sync.is_none_or(|t| t.elapsed() >= interval)
                     || (a.has_pending() && r.last_ok))
         });
@@ -1573,6 +1656,9 @@ impl Engine {
         };
         if a.awaiting_selection {
             return; // The first sync waits for `Command::ConfirmSelection`.
+        }
+        if a.is_on_demand() {
+            return; // rclone mounts it: no bisync. See `mount.rs`.
         }
         if a.needs_sign_in {
             return; // It waits for `Command::SignInAgain`.
@@ -1623,7 +1709,7 @@ impl Engine {
             if !resync {
                 bail!(
                     "The folder {} is missing. If you moved or renamed it, select it again \
-                     in the settings of this account. DriveCraft does not sync it until then.",
+                     in the settings of this account. NimbusCraft does not sync it until then.",
                     a.local_dir.display()
                 );
             }
@@ -1634,7 +1720,7 @@ impl Engine {
         let filters = Settings::filters_file(&id);
         fs::write(&filters, &rules)?;
         // Bisync stops when the filter rules differ from the rules of the
-        // last resync, for example after a DriveCraft update. Then this sync
+        // last resync, for example after a NimbusCraft update. Then this sync
         // must be a resync. A resync never deletes. This check comes after
         // the check of the missing folder: only the user may make a resync
         // that creates the folder.
@@ -1750,7 +1836,7 @@ impl Engine {
                 // number is finite, so this cannot repeat for ever.
                 self.log(
                     Some(&id),
-                    "The sync stopped at files that DriveCraft cannot sync. DriveCraft \
+                    "The sync stopped at files that NimbusCraft cannot sync. NimbusCraft \
                      starts it again and skips these files."
                         .into(),
                 );
@@ -1775,7 +1861,7 @@ impl Engine {
                 self.save();
                 self.log(
                     Some(&id),
-                    "DriveCraft compares all files again (full resync), because the earlier \
+                    "NimbusCraft compares all files again (full resync), because the earlier \
                      sync stopped before its end."
                         .into(),
                 );
@@ -1887,7 +1973,7 @@ impl Engine {
                     settings_changed = true;
                     messages.push(format!(
                         "{provider} blocks \"{name}\": it marks the file as infected with a \
-                         virus. DriveCraft skips this file. To download blocked files, turn on \
+                         virus. NimbusCraft skips this file. To download blocked files, turn on \
                          \"Download blocked files\" in Settings."
                     ));
                 }
@@ -1898,7 +1984,7 @@ impl Engine {
                     settings_changed = true;
                     messages.push(format!(
                         "iCloud gives \"{name}\" only as an archive: it is a macOS package, for \
-                         example a GarageBand or Logic project. DriveCraft skips it. It stays \
+                         example a GarageBand or Logic project. NimbusCraft skips it. It stays \
                          in iCloud."
                     ));
                 }
@@ -2044,10 +2130,21 @@ impl Engine {
             self.error(
                 Some(id),
                 format!(
-                    "DriveCraft did not sign out of \"{name}\", because the last sync \
+                    "NimbusCraft did not sign out of \"{name}\", because the last sync \
                      failed. The account and its folder stay."
                 ),
             );
+        }
+        if self.switching.as_deref() == Some(id) {
+            self.switching = None;
+            if ok {
+                self.report(|s| s.go_on_demand(id));
+            } else {
+                self.error(
+                    Some(id),
+                    "The account stays in sync mode, because the last sync failed.".into(),
+                );
+            }
         }
         if ok {
             self.refresh_about(id);
@@ -2075,6 +2172,9 @@ impl Engine {
         let Some(a) = self.settings.account_mut(id) else {
             return;
         };
+        if a.is_on_demand() {
+            return;
+        }
         let pruned = a.prune_local_only();
         let found = a.new_local_folders();
         if pruned {
@@ -2100,6 +2200,229 @@ impl Engine {
             account: id.to_string(),
             names: found,
         });
+    }
+
+    // ----- on demand -----
+
+    /// The folders that rclone mounts now.
+    fn mounted(&self) -> Vec<PathBuf> {
+        self.rc
+            .call("mount/listmounts", json!({}))
+            .map(|v| mount::listed_mounts(&v))
+            .unwrap_or_default()
+    }
+
+    /// Mounts each account on demand that is not mounted. A failed mount
+    /// tries again after `MOUNT_RETRY`.
+    fn ensure_mounts(&mut self) {
+        let wanted: Vec<Account> = self
+            .settings
+            .accounts
+            .iter()
+            .filter(|a| a.is_on_demand() && !a.needs_sign_in)
+            .cloned()
+            .collect();
+        if wanted.is_empty() {
+            return;
+        }
+        let mounted = self.mounted();
+        for a in wanted {
+            if mounted.contains(&a.local_dir)
+                || self
+                    .mount_failed
+                    .get(&a.id)
+                    .is_some_and(|t| t.elapsed() < MOUNT_RETRY)
+            {
+                continue;
+            }
+            match self.mount(&a) {
+                Ok(()) => {
+                    self.mount_failed.remove(&a.id);
+                    self.log(
+                        Some(&a.id),
+                        format!(
+                            "\"{}\" is on demand in {}. A file downloads when you open it.",
+                            a.name,
+                            a.local_dir.display()
+                        ),
+                    );
+                }
+                Err(e) => {
+                    self.mount_failed.insert(a.id.clone(), Instant::now());
+                    let e = format!("{e:#}");
+                    self.check_sign_in(&a.id, &e);
+                    self.error(Some(&a.id), format!("Cannot mount \"{}\": {e}", a.name));
+                }
+            }
+        }
+    }
+
+    fn mount(&mut self, a: &Account) -> Result<()> {
+        check_local_dir(
+            &a.local_dir,
+            &home(),
+            &self.settings.other_account_dirs(&a.id),
+        )?;
+        if mount::release_stale_mount(&a.local_dir) {
+            self.log(
+                Some(&a.id),
+                "An earlier mount stopped without its end. NimbusCraft released it.".into(),
+            );
+        }
+        if !mount::is_empty_dir(&a.local_dir) {
+            bail!(
+                "{} is not empty. NimbusCraft mounts an account only on an empty folder. \
+                 Move the files out of it, or select a different folder.",
+                a.local_dir.display()
+            );
+        }
+        fs::create_dir_all(&a.local_dir)?;
+        self.rc.call("mount/mount", mount::mount_params(a))?;
+        Ok(())
+    }
+
+    /// Unmounts an account. It refuses while changed files wait to go to
+    /// the cloud: they are only in the cache.
+    fn unmount(&mut self, a: &Account) -> Result<()> {
+        if !self.mounted().contains(&a.local_dir) {
+            mount::release_stale_mount(&a.local_dir);
+            return Ok(());
+        }
+        if let Ok(stats) = self.rc.call("vfs/stats", json!({ "fs": a.remote_fs() })) {
+            let waiting = mount::pending_uploads(&stats);
+            if waiting > 0 {
+                bail!(
+                    "{waiting} changed files of \"{}\" did not go to the cloud yet. \
+                     Wait some minutes, then try again.",
+                    a.name
+                );
+            }
+        }
+        self.rc.call(
+            "mount/unmount",
+            json!({ "mountPoint": a.local_dir.to_string_lossy() }),
+        )?;
+        Ok(())
+    }
+
+    fn set_mode(&mut self, id: &str, mode: Mode) -> Result<()> {
+        let Some(a) = self.settings.account(id).cloned() else {
+            return Ok(());
+        };
+        if a.mode == mode || self.switching.as_deref() == Some(id) {
+            return Ok(());
+        }
+        if self.sync.as_ref().is_some_and(|s| s.account == id) {
+            bail!("Wait until the sync of this account is complete, then change the mode.");
+        }
+        match mode {
+            Mode::OnDemand => {
+                if a.needs_sign_in {
+                    bail!("Sign in to \"{}\" again first.", a.name);
+                }
+                if a.awaiting_selection || mount::is_empty_dir(&a.local_dir) {
+                    // Nothing synced yet: no local copy to keep.
+                    if !mount::is_empty_dir(&a.local_dir) {
+                        bail!(
+                            "\"{}\" never synced, so the files in {} are not online. \
+                             Move them out of the folder first.",
+                            a.name,
+                            a.local_dir.display()
+                        );
+                    }
+                    return self.go_on_demand(id);
+                }
+                self.switching = Some(id.to_string());
+                self.log(
+                    Some(id),
+                    format!(
+                        "NimbusCraft syncs \"{}\" one last time. Then it moves the local copy \
+                         to the Trash and puts the account on demand.",
+                        a.name
+                    ),
+                );
+                self.mark_due(id);
+            }
+            Mode::Sync => {
+                self.unmount(&a)?;
+                let top = self.list_dir(id, "").unwrap_or_default();
+                if let Some(acc) = self.settings.account_mut(id) {
+                    acc.mode = Mode::Sync;
+                    acc.pinned.clear();
+                    acc.pending_unpin.clear();
+                    acc.pending_pin = top.into_iter().collect();
+                    acc.local_only.clear();
+                    acc.needs_resync = true;
+                    acc.awaiting_selection = true;
+                }
+                self.forget_files(id);
+                self.mount_failed.remove(id);
+                self.log(
+                    Some(id),
+                    format!(
+                        "\"{}\" is in sync mode again. Select the folders to sync, then \
+                         select Start sync.",
+                        a.name
+                    ),
+                );
+                self.save();
+            }
+        }
+        Ok(())
+    }
+
+    /// After the last sync: the local copy goes to the Trash, and the
+    /// account mounts on the empty folder.
+    fn go_on_demand(&mut self, id: &str) -> Result<()> {
+        let Some(a) = self.settings.account(id).cloned() else {
+            return Ok(());
+        };
+        check_local_dir(&a.local_dir, &home(), &self.settings.other_account_dirs(id))?;
+        if !mount::is_empty_dir(&a.local_dir) {
+            move_to_trash(&a.local_dir).with_context(|| {
+                format!(
+                    "Cannot move {} to the Trash. The account stays in sync mode",
+                    a.local_dir.display()
+                )
+            })?;
+            self.log(
+                Some(id),
+                format!("The local copy {} is in the Trash.", a.local_dir.display()),
+            );
+        }
+        fs::create_dir_all(&a.local_dir)?;
+        if let Some(acc) = self.settings.account_mut(id) {
+            acc.mode = Mode::OnDemand;
+            acc.awaiting_selection = false;
+            acc.pending_pin.clear();
+            acc.pending_unpin.clear();
+            acc.local_only.clear();
+        }
+        self.forget_files(id);
+        self.mount_failed.remove(id);
+        self.save();
+        self.ensure_mounts();
+        Ok(())
+    }
+
+    fn set_cache_size(&mut self, id: &str, gb: u64) -> Result<()> {
+        let gb = gb.clamp(1, 10_000);
+        let Some(a) = self.settings.account(id).cloned() else {
+            return Ok(());
+        };
+        if a.cache_max_gb == gb {
+            return Ok(());
+        }
+        if a.is_on_demand() {
+            self.unmount(&a)?;
+        }
+        if let Some(acc) = self.settings.account_mut(id) {
+            acc.cache_max_gb = gb;
+        }
+        self.mount_failed.remove(id);
+        self.save();
+        self.ensure_mounts();
+        Ok(())
     }
 
     fn save(&mut self) {
@@ -2153,7 +2476,7 @@ fn take_files(a: &Account) -> Snapshot {
     Snapshot::take(&a.id, &a.local_dir, |rel| a.is_synced_path(rel))
 }
 
-/// Before DriveCraft had its own rclone configuration file, the accounts
+/// Before NimbusCraft had its own rclone configuration file, the accounts
 /// were in the default rclone file. On the first start with the new file,
 /// this copies the accounts into it. The default file does not change.
 /// Returns the names of the copied accounts.
@@ -2251,7 +2574,7 @@ fn transfer_limit_hint(error: &str) -> Option<&'static str> {
 
 const TRANSFER_LIMIT: &str = "the provider stopped the download, because the transfer limit of \
      your account is used up. A free MEGA account gets more transfer after some hours. \
-     DriveCraft tries again at each sync, and continues where it stopped.";
+     NimbusCraft tries again at each sync, and continues where it stopped.";
 
 /// The lock file in a bisync error "prior lock file found: <path>". Only a
 /// `.lck` file in a `bisync` folder.
@@ -2266,9 +2589,9 @@ fn stale_lock_path(error: &str) -> Option<PathBuf> {
         .then_some(path)
 }
 
-/// True when the process `pid` runs. On Windows, DriveCraft cannot ask
-/// without a console window, and a lock of an earlier rclone of DriveCraft
-/// is stale anyway (DriveCraft stops its old rclone at each start).
+/// True when the process `pid` runs. On Windows, NimbusCraft cannot ask
+/// without a console window, and a lock of an earlier rclone of NimbusCraft
+/// is stale anyway (NimbusCraft stops its old rclone at each start).
 fn process_runs(pid: u32) -> bool {
     if cfg!(unix) {
         std::process::Command::new("kill")
@@ -2381,7 +2704,7 @@ mod tests {
         // An absolute path on each system, with a space in it.
         let lock = std::env::temp_dir()
             .join("bisync")
-            .join("Users_me_DriveCraft_iCloud Drive..iclouddrive_.lck");
+            .join("Users_me_NimbusCraft_iCloud Drive..iclouddrive_.lck");
         let error = format!(
             "prior lock file found: {} \nTip: this indicates",
             lock.display()
@@ -2405,9 +2728,9 @@ mod tests {
         let v = json!({ "transferred": [
             { "name": "Docs/a.pdf", "error": "", "checked": false, "group": "job/6",
               "started_at": "2026-11-18T23:08:42Z", "srcFs": "onedrive:",
-              "dstFs": "/Users/demo/DriveCraft/OneDrive", "what": "transferring" },
+              "dstFs": "/Users/demo/NimbusCraft/OneDrive", "what": "transferring" },
             { "name": "notes.md", "error": "", "checked": false, "group": "job/6",
-              "started_at": "2026-11-18T23:08:43Z", "srcFs": "/Users/demo/DriveCraft/OneDrive",
+              "started_at": "2026-11-18T23:08:43Z", "srcFs": "/Users/demo/NimbusCraft/OneDrive",
               "dstFs": "onedrive:", "what": "transferring" },
             { "name": "bad.exe", "checked": false, "group": "job/6",
               "started_at": "2026-11-18T23:08:44Z", "srcFs": "onedrive:",

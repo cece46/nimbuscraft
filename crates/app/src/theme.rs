@@ -1,9 +1,9 @@
-//! The DriveCraft design system: the Craft suite "Studio" look.
+//! The NimbusCraft design system: the Craft suite "Studio" look.
 //!
 //! The Studio palettes (dark and light) come from PhotoCraft
-//! (`crates/ui-egui/src/theme.rs`, MIT OR Apache-2.0), so DriveCraft looks
+//! (`crates/ui-egui/src/theme.rs`, MIT OR Apache-2.0), so NimbusCraft looks
 //! like the other Craft apps: Inter, Lucide icons, rounded cards, and a soft
-//! violet accent. DriveCraft adds a `success` color for sync status.
+//! violet accent. NimbusCraft adds a `success` color for sync status.
 
 use std::sync::Arc;
 

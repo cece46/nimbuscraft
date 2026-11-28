@@ -1,21 +1,21 @@
 <?xml version="1.0" encoding="UTF-8"?>
 <!-- At each release, add a <release> element with the version and the date. -->
 <component type="desktop-application">
-  <id>io.github.fballiano.drivecraft</id>
+  <id>io.github.cece46.nimbuscraft</id>
   <metadata_license>CC0-1.0</metadata_license>
   <project_license>MIT OR Apache-2.0</project_license>
-  <name>DriveCraft</name>
+  <name>NimbusCraft</name>
   <summary>Sync your cloud files with a folder</summary>
-  <developer id="io.github.fballiano">
-    <name>Fabrizio Balliano</name>
+  <developer id="io.github.cece46">
+    <name>cece46 (fork of DriveCraft by Fabrizio Balliano)</name>
   </developer>
   <description>
     <p>
       Replace the official apps of OneDrive, Dropbox, Box, and more with one light, private, open source app.
-      DriveCraft sends no telemetry, and puts no server of its own between your computer and your cloud.
+      NimbusCraft sends no telemetry, and puts no server of its own between your computer and your cloud.
     </p>
     <p>
-      DriveCraft keeps real copies of your cloud files in a folder on your computer, and syncs them in both directions.
+      NimbusCraft keeps real copies of your cloud files in a folder on your computer, and syncs them in both directions.
       You select the folders that sync. The other folders stay only online.
     </p>
     <p>It works with these clouds:</p>
@@ -32,47 +32,46 @@
     </ul>
     <p>Highlights:</p>
     <ul>
-      <li>More than one account at a time. Each account syncs to a folder of its own in ~/DriveCraft.</li>
+      <li>More than one account at a time. Each account syncs to a folder of its own in ~/NimbusCraft.</li>
       <li>A switch for each folder: on, it syncs to this computer; off, it stays only online.</li>
       <li>After a sign-in, nothing downloads until you select the folders and start the first sync.</li>
       <li>A missing folder stops the sync, so it cannot delete your files online.</li>
       <li>A file that changed on both sides keeps both versions.</li>
     </ul>
     <p>
-      For the sync, DriveCraft uses rclone, a tool that people trust with their files for more than ten years.
-      DriveCraft includes rclone. You sign in on the website of your cloud, in your browser.
+      For the sync, NimbusCraft uses rclone, a tool that people trust with their files for more than ten years.
+      NimbusCraft includes rclone. You sign in on the website of your cloud, in your browser.
     </p>
   </description>
-  <launchable type="desktop-id">io.github.fballiano.drivecraft.desktop</launchable>
+  <launchable type="desktop-id">io.github.cece46.nimbuscraft.desktop</launchable>
   <screenshots>
     <screenshot type="default">
       <caption>The accounts and their status</caption>
-      <image>https://drivecraft.fabrizioballiano.com/screenshots/overview.png</image>
+      <image>https://nimbuscraft.fabrizioballiano.com/screenshots/overview.png</image>
     </screenshot>
     <screenshot>
       <caption>Add an account of OneDrive, Dropbox, iCloud Drive, MEGA, or another cloud</caption>
-      <image>https://drivecraft.fabrizioballiano.com/screenshots/add-account.png</image>
+      <image>https://nimbuscraft.fabrizioballiano.com/screenshots/add-account.png</image>
     </screenshot>
     <screenshot>
       <caption>Select the folders that sync to this computer</caption>
-      <image>https://drivecraft.fabrizioballiano.com/screenshots/account-folders.png</image>
+      <image>https://nimbuscraft.fabrizioballiano.com/screenshots/account-folders.png</image>
     </screenshot>
     <screenshot>
       <caption>Each file that a sync changed</caption>
-      <image>https://drivecraft.fabrizioballiano.com/screenshots/activity.png</image>
+      <image>https://nimbuscraft.fabrizioballiano.com/screenshots/activity.png</image>
     </screenshot>
   </screenshots>
-  <url type="homepage">https://drivecraft.fabrizioballiano.com/</url>
-  <url type="bugtracker">https://github.com/fballiano/drivecraft/issues</url>
-  <url type="vcs-browser">https://github.com/fballiano/drivecraft</url>
-  <url type="donation">https://github.com/sponsors/fballiano</url>
+  <url type="homepage">https://nimbuscraft.fabrizioballiano.com/</url>
+  <url type="bugtracker">https://github.com/cece46/nimbuscraft/issues</url>
+  <url type="vcs-browser">https://github.com/cece46/nimbuscraft</url>
   <content_rating type="oars-1.1"/>
   <branding>
     <color type="primary" scheme_preference="light">#c9c2f7</color>
     <color type="primary" scheme_preference="dark">#3a3270</color>
   </branding>
   <provides>
-    <binary>drivecraft</binary>
+    <binary>nimbuscraft</binary>
   </provides>
   <requires>
     <display_length compare="ge">768</display_length>
@@ -94,7 +93,7 @@
     <release version="0.10.0" date="2026-11-19">
       <description>
         <ul>
-          <li>Check for updates: when you installed DriveCraft from a download, it asks GitHub once a day for a new version, and Overview shows a Download button. It sends no data about you. Homebrew, Scoop, Flatpak, and the AUR update DriveCraft themselves.</li>
+          <li>Check for updates: when you installed NimbusCraft from a download, it asks GitHub once a day for a new version, and Overview shows a Download button. It sends no data about you. Homebrew, Scoop, Flatpak, and the AUR update NimbusCraft themselves.</li>
           <li>Settings has a switch to turn off the check.</li>
         </ul>
       </description>
@@ -102,9 +101,9 @@
     <release version="0.9.0" date="2026-11-19">
       <description>
         <ul>
-          <li>New: iCloud Drive. You sign in with your Apple ID, your password, and the code that Apple shows on your devices. DriveCraft skips macOS packages, which iCloud gives only as archives, and shows the storage use.</li>
+          <li>New: iCloud Drive. You sign in with your Apple ID, your password, and the code that Apple shows on your devices. NimbusCraft skips macOS packages, which iCloud gives only as archives, and shows the storage use.</li>
           <li>New: MEGA. You sign in with your email, your password, and the optional two-factor code. MEGA keeps no modification times, so this computer is the master.</li>
-          <li>DriveCraft does not save the password of iCloud Drive and MEGA: rclone uses it for the sign-in only.</li>
+          <li>NimbusCraft does not save the password of iCloud Drive and MEGA: rclone uses it for the sign-in only.</li>
           <li>A sync that stopped in the middle (a crash, or a quit during a sync) no longer blocks the later syncs.</li>
           <li>A clear message when MEGA stops at the transfer limit of a free account.</li>
           <li>The cloud buttons are in alphabetical order.</li>
@@ -114,9 +113,9 @@
     <release version="0.8.0" date="2026-11-19">
       <description>
         <ul>
-          <li>Sign in again: when a provider ends the sign-in, DriveCraft stops the sync of that account and asks for a new sign-in. The Account tab also has a button for it.</li>
-          <li>If rclone stops by itself, DriveCraft starts it again and reports it.</li>
-          <li>DriveCraft refuses the folders of the iCloud apps of macOS and Windows.</li>
+          <li>Sign in again: when a provider ends the sign-in, NimbusCraft stops the sync of that account and asks for a new sign-in. The Account tab also has a button for it.</li>
+          <li>If rclone stops by itself, NimbusCraft starts it again and reports it.</li>
+          <li>NimbusCraft refuses the folders of the iCloud apps of macOS and Windows.</li>
         </ul>
       </description>
     </release>
@@ -125,7 +124,7 @@
         <ul>
           <li>Windows: the sign-in opens no empty console window any more.</li>
           <li>Windows: rclone uses the proxy server of the system.</li>
-          <li>Windows: DriveCraft.exe has its icon and its version.</li>
+          <li>Windows: NimbusCraft.exe has its icon and its version.</li>
           <li>The sign-in writes a log, and stops after 15 minutes if it cannot finish.</li>
         </ul>
       </description>
@@ -142,8 +141,8 @@
     <release version="0.5.0" date="2026-11-19">
       <description>
         <ul>
-          <li>DriveCraft starts when you sign in to the computer. You can turn this off in Settings.</li>
-          <li>Only one DriveCraft runs at a time. A second start shows the window of the running DriveCraft.</li>
+          <li>NimbusCraft starts when you sign in to the computer. You can turn this off in Settings.</li>
+          <li>Only one NimbusCraft runs at a time. A second start shows the window of the running NimbusCraft.</li>
         </ul>
       </description>
     </release>
@@ -152,7 +151,7 @@
         <ul>
           <li>Windows: an installer for your user, with a shortcut in the Start menu.</li>
           <li>Linux: a desktop file, an icon, and AppStream metadata.</li>
-          <li>Flatpak: DriveCraft finds the folders of other cloud clients, and moves a folder to the Trash of the system.</li>
+          <li>Flatpak: NimbusCraft finds the folders of other cloud clients, and moves a folder to the Trash of the system.</li>
         </ul>
       </description>
     </release>

@@ -1,4 +1,4 @@
-//! The screens of DriveCraft.
+//! The screens of NimbusCraft.
 //!
 //! The sidebar has the pages for all accounts (Overview, Activity, Settings),
 //! then one row for each account. An account page has two tabs: Folders and
@@ -7,13 +7,13 @@
 use std::collections::HashMap;
 use std::path::{Path, PathBuf};
 
-use drivecraft_core::{
-    Account, ChangeKind, Command, KeepState, Prefs, SignIn, SignInStep, Transfer,
-    available_providers, provider, provider_label,
-};
 use eframe::egui::{
     self, Align, Align2, Color32, CornerRadius, CursorIcon, Frame, Id, Layout, Margin, Rect,
     RichText, ScrollArea, Sense, Stroke, Ui, pos2, vec2,
+};
+use nimbuscraft_core::{
+    Account, ChangeKind, Command, KeepState, Mode, Prefs, SignIn, SignInStep, Transfer,
+    available_providers, provider, provider_label,
 };
 
 use crate::theme::{RADIUS, RADIUS_LG, Tokens, icon_font, medium, regular, semibold};
@@ -64,7 +64,7 @@ fn sidebar(app: &mut App, ui: &mut Ui) {
         ui.add(egui::Image::new(&icon).fit_to_exact_size(vec2(30.0, 30.0)));
         ui.add_space(2.0);
         ui.label(
-            RichText::new("DriveCraft")
+            RichText::new("NimbusCraft")
                 .font(semibold(16.0))
                 .color(t.text),
         );
@@ -131,6 +131,9 @@ fn status_text(app: &App, id: &str, status: &Status) -> String {
         Status::Error(e) => e.clone(),
         Status::ChooseFolders => "Choose the folders for this computer.".into(),
         Status::SignIn => "Sign in again. The sync waits.".into(),
+        Status::UpToDate if app.account(id).is_some_and(Account::is_on_demand) => {
+            "On demand · a file downloads when you open it".into()
+        }
         Status::UpToDate => match app.last_sync.get(id) {
             Some(time) => format!("Up to date · last sync at {time}"),
             None => "Waiting for the first sync.".into(),
@@ -214,7 +217,7 @@ fn overview(app: &mut App, ui: &mut Ui) {
     });
 }
 
-/// A newer release of DriveCraft. DriveCraft does not install it itself:
+/// A newer release of NimbusCraft. NimbusCraft does not install it itself:
 /// the user downloads it from the release page.
 fn update_card(app: &mut App, ui: &mut Ui) {
     let Some(update) = app.update.clone() else {
@@ -228,11 +231,11 @@ fn update_card(app: &mut App, ui: &mut Ui) {
                 card_title(
                     ui,
                     icons::DOWNLOAD,
-                    &format!("DriveCraft {} is available", update.version),
+                    &format!("NimbusCraft {} is available", update.version),
                     Some(&format!(
                         "You have version {}. Download the new version and install it \
                          as the first time. Your accounts and settings stay.",
-                        drivecraft_core::update::CURRENT
+                        nimbuscraft_core::update::CURRENT
                     )),
                 );
             },
@@ -668,9 +671,9 @@ fn activity_row(ui: &mut Ui, entry: &Entry, names: &HashMap<String, String>) {
 
 fn activity(app: &mut App, ui: &mut Ui) {
     let t = Tokens::of(ui);
-    page_header(ui, "Activity", "What DriveCraft did recently.", |ui| {
+    page_header(ui, "Activity", "What NimbusCraft did recently.", |ui| {
         if widgets::icon_button(ui, icons::EXTERNAL_LINK, "Open the rclone log").clicked() {
-            open_in_file_manager(&drivecraft_core::Settings::log_file());
+            open_in_file_manager(&nimbuscraft_core::Settings::log_file());
         }
     });
     let names = account_names(app);
@@ -792,7 +795,7 @@ fn settings(app: &mut App, ui: &mut Ui) {
             setting_row(
                 ui,
                 "Sync every",
-                "How often DriveCraft checks each account for changes.",
+                "How often NimbusCraft checks each account for changes.",
                 |ui, label| {
                     ui.add(
                         egui::DragValue::new(&mut app.form_interval)
@@ -850,7 +853,7 @@ fn settings(app: &mut App, ui: &mut Ui) {
                 setting_row(
                     ui,
                     "Start at login",
-                    "DriveCraft starts when you sign in to this computer, so your files stay in sync.",
+                    "NimbusCraft starts when you sign in to this computer, so your files stay in sync.",
                     |ui, _| {
                         let (rect, _) = ui.allocate_exact_size(vec2(34.0, 20.0), Sense::hover());
                         let on = s.start_at_login;
@@ -875,8 +878,8 @@ fn settings(app: &mut App, ui: &mut Ui) {
             setting_row(
                 ui,
                 "Check for updates",
-                "Once a day, DriveCraft asks GitHub for a new version. It sends no data about \
-                 you. Homebrew, Scoop, Flatpak, and the AUR update DriveCraft themselves.",
+                "Once a day, NimbusCraft asks GitHub for a new version. It sends no data about \
+                 you. Homebrew, Scoop, Flatpak, and the AUR update NimbusCraft themselves.",
                 |ui, _| {
                     let (rect, _) = ui.allocate_exact_size(vec2(34.0, 20.0), Sense::hover());
                     let on = s.check_updates;
@@ -928,7 +931,7 @@ fn settings(app: &mut App, ui: &mut Ui) {
         if let Some((version, _)) = &app.rclone {
             ui.label(
                 RichText::new(format!(
-                    "DriveCraft {} · bundled rclone {version}{}",
+                    "NimbusCraft {} · bundled rclone {version}{}",
                     env!("CARGO_PKG_VERSION"),
                     app.gpu_name.map(|g| format!(" · {g}")).unwrap_or_default()
                 ))
@@ -995,6 +998,10 @@ enum FolderAction {
 
 fn folders(app: &mut App, ui: &mut Ui, account: &Account) {
     let t = Tokens::of(ui);
+    if account.is_on_demand() {
+        on_demand_card(app, ui, account);
+        return;
+    }
     if account.awaiting_selection {
         first_sync_card(app, ui, account);
         ui.add_space(14.0);
@@ -1031,6 +1038,36 @@ fn folders(app: &mut App, ui: &mut Ui, account: &Account) {
     }
 }
 
+/// The Folders tab of an account on demand: there is nothing to select.
+fn on_demand_card(app: &mut App, ui: &mut Ui, account: &Account) {
+    card(ui, |ui| {
+        widgets::text_and_actions(
+            ui,
+            Align::Center,
+            |ui| {
+                card_title(
+                    ui,
+                    icons::CLOUD,
+                    "All files are on demand",
+                    Some(&format!(
+                        "The folder shows all the files of {}. A file downloads when you \
+                         open it, and stays in a cache of {} GB. A change goes to the cloud \
+                         when you close the file. The files need a connection.",
+                        provider_label(&account.provider),
+                        account.cache_max_gb
+                    )),
+                );
+            },
+            |ui, ()| {
+                if primary(ui, true, &format!("{}  Open", icons::FOLDER_OPEN)).clicked() {
+                    open_in_file_manager(&account.local_dir);
+                }
+            },
+        );
+    });
+    let _ = app;
+}
+
 /// After a sign-in: the user switches off the folders that stay only
 /// online, then starts the first sync. Nothing downloads before that.
 fn first_sync_card(app: &mut App, ui: &mut Ui, account: &Account) {
@@ -1055,6 +1092,15 @@ fn first_sync_card(app: &mut App, ui: &mut Ui, account: &Account) {
                         .send(Command::ConfirmSelection(account.id.clone()));
                     app.page = Page::Overview;
                 }
+                if secondary(ui, true, &format!("{}  On demand", icons::CLOUD))
+                    .on_hover_text("Show all files, and download a file only when you open it")
+                    .clicked()
+                {
+                    app.engine.send(Command::SetMode {
+                        account: account.id.clone(),
+                        mode: Mode::OnDemand,
+                    });
+                }
             },
         );
     });
@@ -1070,7 +1116,7 @@ fn account_settings(app: &mut App, ui: &mut Ui, account: &Account) {
             setting_row(
                 ui,
                 "Name",
-                "The name in DriveCraft. It does not change the folder.",
+                "The name in NimbusCraft. It does not change the folder.",
                 |ui, label| {
                     let editing = app.form_name.as_ref().is_some_and(|(i, _)| *i == id);
                     if !editing {
@@ -1120,6 +1166,9 @@ fn account_settings(app: &mut App, ui: &mut Ui, account: &Account) {
                 ui.add_space(6.0);
             }
         });
+        ui.add_space(14.0);
+
+        mode_card(app, ui, account);
         ui.add_space(14.0);
 
         card(ui, |ui| {
@@ -1186,22 +1235,24 @@ fn account_settings(app: &mut App, ui: &mut Ui, account: &Account) {
             card_title(ui, icons::REFRESH, "Sync", None);
             ui.add_space(6.0);
             let busy = app.syncing.as_ref().is_some_and(|s| s.account == id);
-            setting_row(
-                ui,
-                "Full resync",
-                "Compares all synced files again. Use this after a sync problem.",
-                |ui, _| {
-                    if secondary(ui, !busy, "Run full resync").clicked() {
-                        app.engine.send(Command::ForceResync(id.clone()));
-                    }
-                },
-            );
-            widgets::separator(ui);
+            if !account.is_on_demand() {
+                setting_row(
+                    ui,
+                    "Full resync",
+                    "Compares all synced files again. Use this after a sync problem.",
+                    |ui, _| {
+                        if secondary(ui, !busy, "Run full resync").clicked() {
+                            app.engine.send(Command::ForceResync(id.clone()));
+                        }
+                    },
+                );
+                widgets::separator(ui);
+            }
             setting_row(
                 ui,
                 "Sign in again",
                 &format!(
-                    "Use this when DriveCraft cannot connect to {}, for example after \
+                    "Use this when NimbusCraft cannot connect to {}, for example after \
                      you changed your password.",
                     provider_label(&account.provider)
                 ),
@@ -1216,7 +1267,7 @@ fn account_settings(app: &mut App, ui: &mut Ui, account: &Account) {
             setting_row(
                 ui,
                 "Sign out",
-                "DriveCraft stops syncing this account. You select what happens to the folder.",
+                "NimbusCraft stops syncing this account. You select what happens to the folder.",
                 |ui, _| {
                     if secondary(ui, true, &format!("{}  Sign out…", icons::LOG_OUT)).clicked() {
                         app.sign_out = Some(SignOut {
@@ -1229,6 +1280,94 @@ fn account_settings(app: &mut App, ui: &mut Ui, account: &Account) {
         });
     });
     sign_out_dialog(app, ui, account);
+}
+
+/// Sync or on demand, and the cache size on demand.
+fn mode_card(app: &mut App, ui: &mut Ui, account: &Account) {
+    let id = account.id.clone();
+    let busy = app.syncing.as_ref().is_some_and(|s| s.account == id);
+    card(ui, |ui| {
+        card_title(ui, icons::CLOUD, "Mode", None);
+        ui.add_space(6.0);
+        let items = [(icons::REFRESH, "Sync"), (icons::CLOUD, "On demand")];
+        let selected = usize::from(account.is_on_demand());
+        let text = if account.is_on_demand() {
+            "All files show in the folder. A file downloads when you open it."
+        } else {
+            "The selected folders have real copies on this computer. They work without \
+             a connection."
+        };
+        widgets::setting_label(ui, "How the files come to this computer", text);
+        ui.add_space(6.0);
+        if let Some(i) = widgets::segmented(ui, &items, selected)
+            && i != selected
+            && !busy
+        {
+            let mode = if i == 1 { Mode::OnDemand } else { Mode::Sync };
+            let synced = !account.awaiting_selection && !account.is_on_demand();
+            if mode == Mode::OnDemand && synced {
+                app.mode_confirm = Some(id.clone());
+            } else {
+                app.engine.send(Command::SetMode {
+                    account: id.clone(),
+                    mode,
+                });
+            }
+        }
+        if app.mode_confirm.as_deref() == Some(id.as_str()) {
+            ui.add_space(8.0);
+            widgets::text_and_actions(
+                ui,
+                Align::Center,
+                |ui| {
+                    widgets::setting_label(
+                        ui,
+                        "Put this account on demand?",
+                        "NimbusCraft syncs one last time. Then it moves the local copy to \
+                         the Trash, and the folder shows the files online.",
+                    );
+                },
+                |ui, ()| {
+                    if primary(ui, true, "Put on demand").clicked() {
+                        app.engine.send(Command::SetMode {
+                            account: id.clone(),
+                            mode: Mode::OnDemand,
+                        });
+                        app.mode_confirm = None;
+                    }
+                    if secondary(ui, true, "Cancel").clicked() {
+                        app.mode_confirm = None;
+                    }
+                },
+            );
+        }
+        if account.is_on_demand() {
+            widgets::separator(ui);
+            setting_row(
+                ui,
+                "Cache size",
+                "The opened files stay on this computer up to this size. Then the oldest \
+                 files go first.",
+                |ui, label| {
+                    let editing = app.form_cache.as_ref().is_some_and(|(i, _)| *i == id);
+                    if !editing {
+                        app.form_cache = Some((id.clone(), account.cache_max_gb));
+                    }
+                    let Some((_, gb)) = app.form_cache.as_mut() else {
+                        return;
+                    };
+                    if primary(ui, *gb != account.cache_max_gb, "Apply").clicked() {
+                        app.engine.send(Command::SetCacheSize {
+                            account: id.clone(),
+                            gb: *gb,
+                        });
+                    }
+                    ui.add(egui::DragValue::new(gb).range(1..=10_000).suffix(" GB"))
+                        .labelled_by(label);
+                },
+            );
+        }
+    });
 }
 
 /// Asks what happens to the folder of an account that signs out.
@@ -1279,7 +1418,7 @@ fn sign_out_dialog(app: &mut App, ui: &mut Ui, account: &Account) {
             );
             ui.label(
                 RichText::new(format!(
-                    "DriveCraft stops syncing this account. Your files stay in {provider}."
+                    "NimbusCraft stops syncing this account. Your files stay in {provider}."
                 ))
                 .font(regular(13.0))
                 .color(t.text_dim),
@@ -1302,7 +1441,7 @@ fn sign_out_dialog(app: &mut App, ui: &mut Ui, account: &Account) {
                 ui,
                 choice,
                 "Move the folder to the Trash",
-                "DriveCraft syncs one last time, then moves the folder to the Trash. \
+                "NimbusCraft syncs one last time, then moves the folder to the Trash. \
                  If the sync fails, the account and the folder stay.",
             )
             .clicked()
@@ -1556,7 +1695,7 @@ pub fn welcome(app: &mut App, ui: &mut Ui) {
                 ui.add(egui::Image::new(&icon).fit_to_exact_size(vec2(88.0, 88.0)));
                 ui.add_space(18.0);
                 ui.label(
-                    RichText::new("Welcome to DriveCraft")
+                    RichText::new("Welcome to NimbusCraft")
                         .font(semibold(26.0))
                         .color(t.text),
                 );
@@ -1590,7 +1729,7 @@ fn add_account(app: &mut App, ui: &mut Ui) {
     page_header(
         ui,
         "Add account",
-        "Each account syncs to a folder of its own in ~/DriveCraft.",
+        "Each account syncs to a folder of its own in ~/NimbusCraft.",
         |_| {},
     );
     ScrollArea::vertical().auto_shrink(false).show(ui, |ui| {
@@ -1694,7 +1833,7 @@ fn sign_in_again_card(app: &mut App, ui: &mut Ui, account: &Account) {
     let label = provider_label(&account.provider);
     let subtitle = if account.needs_sign_in {
         format!(
-            "{label} ended the sign-in. DriveCraft does not sync this account until you \
+            "{label} ended the sign-in. NimbusCraft does not sync this account until you \
              sign in again."
         )
     } else {
@@ -1732,7 +1871,7 @@ fn sign_in_step(app: &mut App, ui: &mut Ui) {
     let text = match app.sign_in.clone() {
         SignInStep::Idle => return,
         SignInStep::Browser { .. } => "Finish the sign-in in your browser…",
-        SignInStep::Working { .. } => "DriveCraft signs in…",
+        SignInStep::Working { .. } => "NimbusCraft signs in…",
         SignInStep::Question {
             name, help, error, ..
         } => return sign_in_question(app, ui, &name, &help, &error),
@@ -1834,9 +1973,9 @@ fn password_form(app: &mut App, ui: &mut Ui) {
         form_note(
             ui,
             icons::LOCK,
-            "DriveCraft does not save your password",
-            "rclone uses it on this computer for the sign-in only. Then DriveCraft \
-             deletes it. DriveCraft has no server, so nothing goes to DriveCraft.",
+            "NimbusCraft does not save your password",
+            "rclone uses it on this computer for the sign-in only. Then NimbusCraft \
+             deletes it. NimbusCraft has no server, so nothing goes to NimbusCraft.",
         );
         ui.add_space(2.0);
         let mut enter = false;
@@ -2000,7 +2139,7 @@ fn official_app_steps(ui: &mut Ui) {
             ui.label(
                 RichText::new(
                     "Do not copy or move files from its folder. \
-                     DriveCraft downloads your files from the cloud.",
+                     NimbusCraft downloads your files from the cloud.",
                 )
                 .font(medium(12.5))
                 .color(t.text),
@@ -2018,7 +2157,7 @@ pub fn fatal(_app: &mut App, ui: &mut Ui, err: &str) {
                 widgets::icon_circle(ui, icons::TRIANGLE_ALERT, 64.0, t.danger, t.danger_soft);
                 ui.add_space(14.0);
                 ui.label(
-                    RichText::new("DriveCraft cannot start")
+                    RichText::new("NimbusCraft cannot start")
                         .font(semibold(22.0))
                         .color(t.text),
                 );
@@ -2026,7 +2165,7 @@ pub fn fatal(_app: &mut App, ui: &mut Ui, err: &str) {
                 ui.label(RichText::new(err).font(regular(13.0)).color(t.text_dim));
                 ui.add_space(6.0);
                 ui.label(
-                    RichText::new("The installation is not complete. Install DriveCraft again.")
+                    RichText::new("The installation is not complete. Install NimbusCraft again.")
                         .font(regular(13.0))
                         .color(t.text_dim),
                 );

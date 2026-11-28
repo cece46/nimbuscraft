@@ -18,12 +18,12 @@ pub struct Settings {
     /// Download files that the provider blocks as infected with a virus
     /// (OneDrive `av_override`, Google Drive `acknowledge_abuse`).
     pub download_blocked_files: bool,
-    /// Starts DriveCraft when the user signs in to the computer. The app
+    /// Starts NimbusCraft when the user signs in to the computer. The app
     /// registers itself only while at least one account exists. Settings
     /// from an older version get the default, true.
     pub start_at_login: bool,
     /// Asks GitHub once a day for a new version, when no package manager
-    /// updates DriveCraft (`update::wanted`). On by default.
+    /// updates NimbusCraft (`update::wanted`). On by default.
     pub check_updates: bool,
     /// The accounts, in the order of the sidebar.
     pub accounts: Vec<Account>,
@@ -40,6 +40,20 @@ impl Default for Settings {
             accounts: Vec::new(),
         }
     }
+}
+
+/// How an account puts its files on this computer.
+#[derive(Clone, Copy, Debug, Default, Serialize, Deserialize, PartialEq, Eq)]
+#[serde(rename_all = "snake_case")]
+pub enum Mode {
+    /// Real copies of the selected folders, with a two-way sync (bisync).
+    /// The files are available without a connection.
+    #[default]
+    Sync,
+    /// rclone mounts the account on its folder (`mount.rs`). All files
+    /// show, and a file downloads only when a program opens it. The opened
+    /// files stay in a cache of `Account::cache_max_gb`.
+    OnDemand,
 }
 
 /// One cloud account with its own local folder and folder selection.
@@ -62,12 +76,12 @@ pub struct Account {
     pub pending_pin: BTreeSet<String>,
     pub pending_unpin: BTreeSet<String>,
     /// Top-level local folders that the user keeps only on this computer.
-    /// They do not sync, and DriveCraft does not ask about them again.
+    /// They do not sync, and NimbusCraft does not ask about them again.
     pub local_only: BTreeSet<String>,
     /// True when the next bisync must use --resync.
     pub needs_resync: bool,
     /// True after a sign-in, until the user confirms the folder selection.
-    /// DriveCraft does not sync before that, so it downloads only the
+    /// NimbusCraft does not sync before that, so it downloads only the
     /// folders that the user wants.
     pub awaiting_selection: bool,
     /// The files that the provider blocked. While the app-wide switch
@@ -80,9 +94,13 @@ pub struct Account {
     /// an archive of another size, so each sync would stop at it.
     pub skipped_files: BTreeSet<String>,
     /// True when the provider ended the sign-in, for example after a
-    /// password change or after 30 days for iCloud. DriveCraft does not
+    /// password change or after 30 days for iCloud. NimbusCraft does not
     /// sync the account until the user signs in again.
     pub needs_sign_in: bool,
+    /// Sync or on demand. Settings from DriveCraft get `Mode::Sync`.
+    pub mode: Mode,
+    /// The maximum size of the cache of an account on demand, in GB.
+    pub cache_max_gb: u64,
 }
 
 impl Default for Account {
@@ -102,6 +120,8 @@ impl Default for Account {
             blocked_files: BTreeSet::new(),
             skipped_files: BTreeSet::new(),
             needs_sign_in: false,
+            mode: Mode::Sync,
+            cache_max_gb: crate::mount::DEFAULT_CACHE_GB,
         }
     }
 }
@@ -121,15 +141,15 @@ struct OneAccountSettings {
     blocked_files: BTreeSet<String>,
 }
 
-/// The parent folder of the account folders: `~/DriveCraft`. No other
+/// The parent folder of the account folders: `~/NimbusCraft`. No other
 /// client uses this name, so the default folders never collide with
 /// them. Each account gets its own folder in it, for example
-/// `~/DriveCraft/OneDrive`. The parent folder itself does not sync.
+/// `~/NimbusCraft/OneDrive`. The parent folder itself does not sync.
 pub fn accounts_root(home: &Path) -> PathBuf {
-    home.join("DriveCraft")
+    home.join("NimbusCraft")
 }
 
-/// The folder for a new account: `~/DriveCraft/<name>`. If that folder is
+/// The folder for a new account: `~/NimbusCraft/<name>`. If that folder is
 /// in use (on disk or by an account), the name gets a number: "Work 2".
 pub fn new_account_dir(home: &Path, name: &str, taken: &[PathBuf]) -> PathBuf {
     let root = accounts_root(home);
@@ -143,7 +163,7 @@ pub fn new_account_dir(home: &Path, name: &str, taken: &[PathBuf]) -> PathBuf {
 }
 
 /// Refuses local folders that must not hold a synced copy. `other_accounts`
-/// are the folders of the other DriveCraft accounts.
+/// are the folders of the other NimbusCraft accounts.
 pub fn check_local_dir(dir: &Path, home: &Path, other_accounts: &[PathBuf]) -> Result<()> {
     check_local_dir_with(
         dir,
@@ -185,7 +205,7 @@ fn check_local_dir_with(
         );
     }
     if real.starts_with(resolve(&Settings::dir())) {
-        bail!("Select a folder outside the DriveCraft settings folder.");
+        bail!("Select a folder outside the NimbusCraft settings folder.");
     }
     for other in other_clients {
         let other_real = resolve(other);
@@ -259,7 +279,7 @@ impl Settings {
     pub fn dir() -> PathBuf {
         dirs::config_dir()
             .unwrap_or_else(|| PathBuf::from("."))
-            .join("drivecraft")
+            .join("nimbuscraft")
     }
 
     fn file() -> PathBuf {
@@ -280,10 +300,19 @@ impl Settings {
         Self::dir().join(format!("snapshot-{account}.json"))
     }
 
-    /// The rclone configuration file of DriveCraft. It holds the accounts.
-    /// DriveCraft does not use the default file of the user's own rclone.
+    /// The rclone configuration file of NimbusCraft. It holds the accounts.
+    /// NimbusCraft does not use the default file of the user's own rclone.
     pub fn rclone_config_file() -> PathBuf {
         Self::dir().join("rclone.conf")
+    }
+
+    /// The cache of rclone: the files of the accounts on demand
+    /// (`vfs/<remote>`). It is in the cache folder of the user, not in
+    /// the settings folder.
+    pub fn cache_dir() -> PathBuf {
+        dirs::cache_dir()
+            .unwrap_or_else(|| Self::dir().join("cache"))
+            .join("nimbuscraft")
     }
 
     pub fn log_file() -> PathBuf {
@@ -365,6 +394,10 @@ impl Settings {
 }
 
 impl Account {
+    pub fn is_on_demand(&self) -> bool {
+        self.mode == Mode::OnDemand
+    }
+
     /// The rclone path of the account root, for example "onedrive:".
     pub fn remote_fs(&self) -> String {
         format!("{}:", self.id)
@@ -428,6 +461,10 @@ impl Account {
     /// not in `local_only`. The user made them on this computer, so the UI
     /// asks if they sync. Hidden folders and system files are not included.
     pub fn new_local_folders(&self) -> Vec<String> {
+        // On demand, the folder shows the cloud: no folder is new.
+        if self.is_on_demand() {
+            return Vec::new();
+        }
         let Ok(entries) = fs::read_dir(&self.local_dir) else {
             return Vec::new();
         };
@@ -480,7 +517,7 @@ impl Account {
     /// no blocked files (unless `download_blocked_files`), then the files in
     /// the root and the synced folders.
     pub fn filter_rules(&self, download_blocked_files: bool) -> String {
-        let mut out = String::from("# Generated by DriveCraft. Do not edit.\n");
+        let mut out = String::from("# Generated by NimbusCraft. Do not edit.\n");
         for junk in crate::snapshot::JUNK {
             out.push_str(&format!("- {junk}\n"));
         }
@@ -488,6 +525,9 @@ impl Account {
             .blocked_files
             .iter()
             .filter(|_| !download_blocked_files);
+        for vault in crate::providers::vaults(&self.provider) {
+            out.push_str(&format!("- /{}/**\n", escape_glob(vault)));
+        }
         for path in self.skipped_files.iter().chain(blocked) {
             let mut forms = vec![nfc(path), nfd(path)];
             forms.dedup();
@@ -620,19 +660,31 @@ mod tests {
     }
 
     #[test]
+    fn filter_rules_exclude_the_vaults_of_the_provider() {
+        let a = Account {
+            provider: "pcloud".into(),
+            ..Account::default()
+        };
+        assert!(a.filter_rules(false).contains("- /Crypto Folder/**\n"));
+        let o = Account::default();
+        assert!(o.filter_rules(false).contains("- /Personal Vault/**\n"));
+    }
+
+    #[test]
     fn filter_rules_escape_glob_characters() {
         let s = settings(&["A [1]", "B*"]);
         assert_eq!(
             s.filter_rules(false),
-            "# Generated by DriveCraft. Do not edit.\n\
+            "# Generated by NimbusCraft. Do not edit.\n\
              - .DS_Store\n- ._*\n- Thumbs.db\n- desktop.ini\n- ~$*\n- .~lock.*\n\
+             - /Personal Vault/**\n\
              + /*\n+ /A \\[1\\]/**\n+ /B\\*/**\n- **\n"
         );
     }
 
     #[test]
     fn check_local_dir_refuses_dangerous_folders() {
-        let home = std::env::temp_dir().join("drivecraft-test-home");
+        let home = std::env::temp_dir().join("nimbuscraft-test-home");
         fs::create_dir_all(home.join("Library/CloudStorage/OneDrive-Personal")).unwrap();
         let link = home.join("OneDrive");
         let _ = fs::remove_file(&link);
@@ -642,9 +694,9 @@ mod tests {
 
         let check = |d: &Path| check_local_dir(d, &home, &[]);
         assert!(check(&home.join("Synced")).is_ok());
-        assert!(check(&home.join("DriveCraft/OneDrive")).is_ok());
+        assert!(check(&home.join("NimbusCraft/OneDrive")).is_ok());
         assert!(
-            check(&home.join("DriveCraft")).is_err(),
+            check(&home.join("NimbusCraft")).is_err(),
             "the parent folder of the account folders"
         );
         assert!(check(&home.join("new/deeper/folder")).is_ok());
@@ -652,17 +704,17 @@ mod tests {
         assert!(check(Path::new("/")).is_err());
         assert!(check(Path::new("relative")).is_err());
         assert!(check(&home.join("Library/CloudStorage/X")).is_err());
-        let accounts = [home.join("DriveCraft/Work")];
+        let accounts = [home.join("NimbusCraft/Work")];
         let with_account = |d: &Path| check_local_dir(d, &home, &accounts);
         assert!(
-            with_account(&home.join("DriveCraft/Work")).is_err(),
+            with_account(&home.join("NimbusCraft/Work")).is_err(),
             "same folder"
         );
         assert!(
-            with_account(&home.join("DriveCraft/Work/Sub")).is_err(),
+            with_account(&home.join("NimbusCraft/Work/Sub")).is_err(),
             "inside"
         );
-        assert!(with_account(&home.join("DriveCraft/Personal")).is_ok());
+        assert!(with_account(&home.join("NimbusCraft/Personal")).is_ok());
         let others = [home.join("OneDrive")];
         let with = |d: &Path| check_local_dir_with(d, &home, &others, &[]);
         assert!(
@@ -694,7 +746,7 @@ mod tests {
 
     #[test]
     fn new_local_folders_are_top_level_folders_that_do_not_sync() {
-        let dir = std::env::temp_dir().join("drivecraft-new-local-folders");
+        let dir = std::env::temp_dir().join("nimbuscraft-new-local-folders");
         let _ = fs::remove_dir_all(&dir);
         for d in [
             "Docs",
@@ -800,7 +852,7 @@ mod tests {
     #[test]
     fn settings_with_one_account_become_an_account_list() {
         let old = "rclone_path = \"\"\nremote = \"onedrive\"\n\
-                   local_dir = \"/Users/demo/DriveCraft/OneDrive\"\n\
+                   local_dir = \"/Users/demo/NimbusCraft/OneDrive\"\n\
                    sync_interval_minutes = 15\npinned = [\"Docs\"]\n\
                    needs_resync = false\ndownload_blocked_files = true\n\
                    blocked_files = [\"Mail/x.tar.gz\"]\n";
@@ -813,7 +865,7 @@ mod tests {
         assert_eq!((a.id.as_str(), a.name.as_str()), ("onedrive", "OneDrive"));
         assert_eq!(
             a.local_dir,
-            PathBuf::from("/Users/demo/DriveCraft/OneDrive")
+            PathBuf::from("/Users/demo/NimbusCraft/OneDrive")
         );
         assert_eq!(a.pinned.iter().collect::<Vec<_>>(), vec!["Docs"]);
         assert!(!a.needs_resync, "no new full sync");
@@ -829,7 +881,7 @@ mod tests {
 
     #[test]
     fn one_account_files_get_account_names() {
-        let dir = std::env::temp_dir().join("drivecraft-migrate-files");
+        let dir = std::env::temp_dir().join("nimbuscraft-migrate-files");
         let _ = fs::remove_dir_all(&dir);
         fs::create_dir_all(&dir).unwrap();
         for f in ["filters.txt", "filters.txt.md5", "snapshot.json"] {
@@ -849,17 +901,17 @@ mod tests {
 
     #[test]
     fn new_account_dirs_do_not_collide() {
-        let home = std::env::temp_dir().join("drivecraft-new-account-dir");
+        let home = std::env::temp_dir().join("nimbuscraft-new-account-dir");
         let _ = fs::remove_dir_all(&home);
-        fs::create_dir_all(home.join("DriveCraft/Work")).unwrap();
-        let taken = [home.join("DriveCraft/Work 2")];
+        fs::create_dir_all(home.join("NimbusCraft/Work")).unwrap();
+        let taken = [home.join("NimbusCraft/Work 2")];
         assert_eq!(
             new_account_dir(&home, "Work", &taken),
-            home.join("DriveCraft/Work 3")
+            home.join("NimbusCraft/Work 3")
         );
         assert_eq!(
             new_account_dir(&home, "Personal", &taken),
-            home.join("DriveCraft/Personal")
+            home.join("NimbusCraft/Personal")
         );
         let _ = fs::remove_dir_all(&home);
     }

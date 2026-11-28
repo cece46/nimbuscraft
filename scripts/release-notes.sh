@@ -8,7 +8,7 @@ set -euo pipefail
 
 version=${1:?"Give the version, for example 0.8.0."}
 root=$(cd "$(dirname "$0")/.." && pwd)
-metainfo="$root/packaging/linux/io.github.fballiano.drivecraft.metainfo.xml"
+metainfo="$root/packaging/linux/io.github.cece46.nimbuscraft.metainfo.xml"
 
 python3 - "$metainfo" "$version" <<'EOF'
 import sys

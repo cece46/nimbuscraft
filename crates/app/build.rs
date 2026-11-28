@@ -1,12 +1,12 @@
-//! Bundles rclone with DriveCraft.
+//! Bundles rclone with NimbusCraft.
 //!
 //! This script downloads a fixed rclone release for the build target
 //! (not for the build computer), and verifies its SHA-256 checksum.
 //! It gives the path of the binary to the compiler as
-//! `DRIVECRAFT_BUILD_RCLONE`. `cargo run` uses that binary.
-//! A release package copies that binary next to the DriveCraft binary.
+//! `NIMBUSCRAFT_BUILD_RCLONE`. `cargo run` uses that binary.
+//! A release package copies that binary next to the NimbusCraft binary.
 //!
-//! For an offline build, set `DRIVECRAFT_RCLONE_BIN` to a local rclone
+//! For an offline build, set `NIMBUSCRAFT_RCLONE_BIN` to a local rclone
 //! binary. The script then copies that file and downloads nothing.
 
 use std::env;
@@ -22,8 +22,8 @@ const BASE_URL: &str = "https://downloads.rclone.org";
 
 fn main() {
     println!("cargo:rerun-if-changed=build.rs");
-    println!("cargo:rerun-if-env-changed=DRIVECRAFT_RCLONE_BIN");
-    println!("cargo:rustc-env=DRIVECRAFT_RCLONE_VERSION={RCLONE_VERSION}");
+    println!("cargo:rerun-if-env-changed=NIMBUSCRAFT_RCLONE_BIN");
+    println!("cargo:rustc-env=NIMBUSCRAFT_RCLONE_VERSION={RCLONE_VERSION}");
 
     let os = env::var("CARGO_CFG_TARGET_OS").unwrap();
     let arch = env::var("CARGO_CFG_TARGET_ARCH").unwrap();
@@ -37,7 +37,7 @@ fn main() {
     };
     let out_dir = PathBuf::from(env::var("OUT_DIR").unwrap());
 
-    let source = match env::var_os("DRIVECRAFT_RCLONE_BIN") {
+    let source = match env::var_os("NIMBUSCRAFT_RCLONE_BIN") {
         Some(path) => PathBuf::from(path),
         None => {
             let cached = out_dir.join(RCLONE_VERSION).join(exe_name);
@@ -54,7 +54,7 @@ fn main() {
         source.display()
     );
     println!(
-        "cargo:rustc-env=DRIVECRAFT_BUILD_RCLONE={}",
+        "cargo:rustc-env=NIMBUSCRAFT_BUILD_RCLONE={}",
         source.display()
     );
 }
@@ -63,13 +63,13 @@ fn platform(os: &str, arch: &str) -> String {
     let os = match os {
         "macos" => "osx",
         "linux" | "windows" | "freebsd" | "openbsd" | "netbsd" => os,
-        _ => panic!("rclone has no build for {os}. Set DRIVECRAFT_RCLONE_BIN."),
+        _ => panic!("rclone has no build for {os}. Set NIMBUSCRAFT_RCLONE_BIN."),
     };
     let arch = match arch {
         "x86_64" => "amd64",
         "aarch64" => "arm64",
         "x86" => "386",
-        _ => panic!("rclone has no build for {arch}. Set DRIVECRAFT_RCLONE_BIN."),
+        _ => panic!("rclone has no build for {arch}. Set NIMBUSCRAFT_RCLONE_BIN."),
     };
     format!("{os}-{arch}")
 }
@@ -119,7 +119,7 @@ fn get(url: &str) -> Vec<u8> {
     ureq::get(url)
         .call()
         .unwrap_or_else(|e| {
-            panic!("cannot download {url}: {e}. Set DRIVECRAFT_RCLONE_BIN for an offline build.")
+            panic!("cannot download {url}: {e}. Set NIMBUSCRAFT_RCLONE_BIN for an offline build.")
         })
         .body_mut()
         .with_config()
@@ -137,18 +137,18 @@ fn make_executable(path: &Path) {
 #[cfg(not(unix))]
 fn make_executable(_path: &Path) {}
 
-/// Gives DriveCraft.exe its icon, and the name and the version that
+/// Gives NimbusCraft.exe its icon, and the name and the version that
 /// Explorer and the crash reports of Windows show. Without them, Windows
 /// shows a default icon and the version 0.0.0.0.
 fn windows_resources() {
-    println!("cargo:rerun-if-changed=assets/DriveCraft.ico");
+    println!("cargo:rerun-if-changed=assets/NimbusCraft.ico");
     let mut res = winresource::WindowsResource::new();
-    res.set_icon("assets/DriveCraft.ico")
-        .set("ProductName", "DriveCraft")
-        .set("FileDescription", "DriveCraft")
+    res.set_icon("assets/NimbusCraft.ico")
+        .set("ProductName", "NimbusCraft")
+        .set("FileDescription", "NimbusCraft")
         .set("CompanyName", "Fabrizio Balliano")
         .set("LegalCopyright", "MIT or Apache-2.0");
     if let Err(e) = res.compile() {
-        panic!("cannot embed the icon and the version of DriveCraft.exe: {e}");
+        panic!("cannot embed the icon and the version of NimbusCraft.exe: {e}");
     }
 }

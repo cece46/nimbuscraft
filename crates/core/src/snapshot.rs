@@ -1,7 +1,7 @@
 //! Lists of the synced local files, to show which files a sync changed.
 //!
 //! rclone records copies with their direction, but not on which side a
-//! delete happened. So DriveCraft compares lists of the local files:
+//! delete happened. So NimbusCraft compares lists of the local files:
 //!
 //! - your changes: the list after the last sync against the list before
 //!   this sync (uploaded, or deleted from OneDrive);
@@ -48,7 +48,7 @@ pub struct FileChange {
     pub path: String,
 }
 
-/// System files that DriveCraft never syncs. The filter rules exclude them too.
+/// System files that NimbusCraft never syncs. The filter rules exclude them too.
 pub const JUNK: &[&str] = &[
     ".DS_Store",
     "._*",
@@ -347,7 +347,7 @@ mod tests {
 
     #[test]
     fn take_lists_included_files_and_skips_junk() {
-        let dir = std::env::temp_dir().join("drivecraft-snapshot-test");
+        let dir = std::env::temp_dir().join("nimbuscraft-snapshot-test");
         let _ = fs::remove_dir_all(&dir);
         fs::create_dir_all(dir.join("Docs/Sub")).unwrap();
         fs::create_dir_all(dir.join("Other")).unwrap();

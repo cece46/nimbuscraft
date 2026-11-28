@@ -15,15 +15,15 @@ use base64::Engine as _;
 use serde::{Deserialize, Serialize};
 use serde_json::{Value, json};
 
-const USER: &str = "drivecraft";
+const USER: &str = "nimbuscraft";
 
 /// Finds the rclone binary:
 /// 1. the path in the settings, if it is not empty (for tests only);
-/// 2. the bundled binary next to the DriveCraft binary
+/// 2. the bundled binary next to the NimbusCraft binary
 ///    (in the macOS app bundle: `Contents/MacOS`; `Contents/Resources` also works);
 /// 3. `build_rclone`: the binary that the build downloaded (for `cargo run`).
 ///
-/// DriveCraft does not use rclone from the PATH. It always uses the
+/// NimbusCraft does not use rclone from the PATH. It always uses the
 /// bundled version, because that is the version that we test.
 pub fn find_binary(setting: &str, build_rclone: Option<&Path>) -> Result<PathBuf> {
     if !setting.is_empty() {
@@ -34,10 +34,10 @@ pub fn find_binary(setting: &str, build_rclone: Option<&Path>) -> Result<PathBuf
     } else {
         "rclone"
     };
-    let exe = std::env::current_exe().context("cannot find the DriveCraft binary")?;
+    let exe = std::env::current_exe().context("cannot find the NimbusCraft binary")?;
     let dir = exe
         .parent()
-        .context("the DriveCraft binary has no folder")?;
+        .context("the NimbusCraft binary has no folder")?;
     let mut candidates = vec![dir.join(name), dir.join("../Resources").join(name)];
     candidates.extend(build_rclone.map(Path::to_path_buf));
     match candidates.iter().find(|p| p.is_file()) {
@@ -177,8 +177,8 @@ impl Client {
     }
 }
 
-/// The port and password of the running rclone. DriveCraft stores them in a
-/// private file. If DriveCraft stops without a normal close, the next start
+/// The port and password of the running rclone. NimbusCraft stores them in a
+/// private file. If NimbusCraft stops without a normal close, the next start
 /// uses this file to stop the old rclone. Only our own rclone accepts the
 /// password, so this cannot stop a different process.
 #[derive(Serialize, Deserialize)]
@@ -202,7 +202,7 @@ pub struct Rclone {
 
 impl Rclone {
     /// Starts rclone with its own configuration file `config`, so that
-    /// DriveCraft does not share accounts with the user's own rclone.
+    /// NimbusCraft does not share accounts with the user's own rclone.
     /// `env` sets extra rclone options, for example
     /// `RCLONE_ONEDRIVE_AV_OVERRIDE`.
     pub fn start(
@@ -224,6 +224,9 @@ impl Rclone {
             .arg("--log-file")
             .arg(log_file)
             .arg("--log-level=INFO")
+            // The cache of the accounts on demand (mount.rs).
+            .arg("--cache-dir")
+            .arg(crate::settings::Settings::cache_dir())
             .env("RCLONE_RC_USER", USER)
             .env("RCLONE_RC_PASS", &pass)
             .envs(env.iter().copied())
@@ -321,7 +324,7 @@ impl Drop for Rclone {
     }
 }
 
-/// Stops an rclone that a previous DriveCraft run did not stop.
+/// Stops an rclone that a previous NimbusCraft run did not stop.
 fn stop_previous(session_file: &Path) {
     let Ok(data) = fs::read(session_file) else {
         return;

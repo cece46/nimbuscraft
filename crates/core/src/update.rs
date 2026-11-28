@@ -1,12 +1,12 @@
-//! The check for a new version of DriveCraft.
+//! The check for a new version of NimbusCraft.
 //!
 //! Only installs that no package manager updates check: a zip, an
 //! installer, or a Linux tar.gz from the GitHub release page (and winget,
 //! which uses the same installer). Homebrew, Scoop, Flatpak, and the AUR
-//! update DriveCraft themselves.
+//! update NimbusCraft themselves.
 //!
 //! The check asks the GitHub API for the latest release, at most once a
-//! day. It sends no data about the user or the accounts, and DriveCraft
+//! day. It sends no data about the user or the accounts, and NimbusCraft
 //! has no server: only GitHub sees the request, as for a visit to the
 //! release page.
 
@@ -16,7 +16,7 @@ use std::time::Duration;
 use anyhow::{Context, Result, bail};
 use serde_json::Value;
 
-const LATEST: &str = "https://api.github.com/repos/fballiano/drivecraft/releases/latest";
+const LATEST: &str = "https://api.github.com/repos/cece46/nimbuscraft/releases/latest";
 
 /// The version of this build, for example "0.9.0".
 pub const CURRENT: &str = env!("CARGO_PKG_VERSION");
@@ -49,17 +49,17 @@ fn managed(exe: &Path, flatpak: bool) -> bool {
         return true;
     }
     let path = exe.to_string_lossy().replace('\\', "/").to_lowercase();
-    // Scoop: ~/scoop/apps/drivecraft/<version>/DriveCraft.exe.
-    // AUR: /usr/lib/drivecraft/drivecraft.
-    if path.contains("/scoop/apps/drivecraft/") || path.starts_with("/usr/lib/drivecraft/") {
+    // Scoop: ~/scoop/apps/nimbuscraft/<version>/NimbusCraft.exe.
+    // AUR: /usr/lib/nimbuscraft/nimbuscraft.
+    if path.contains("/scoop/apps/nimbuscraft/") || path.starts_with("/usr/lib/nimbuscraft/") {
         return true;
     }
     // Homebrew: the app is in /Applications, and the cask in the Caskroom.
     cfg!(target_os = "macos")
-        && path.starts_with("/applications/drivecraft.app/")
+        && path.starts_with("/applications/nimbuscraft.app/")
         && ["/opt/homebrew", "/usr/local"]
             .iter()
-            .any(|prefix| Path::new(prefix).join("Caskroom/drivecraft").is_dir())
+            .any(|prefix| Path::new(prefix).join("Caskroom/nimbuscraft").is_dir())
 }
 
 /// The latest release, if it is newer than this build.
@@ -73,7 +73,7 @@ pub fn check() -> Result<Option<Update>> {
         .get(LATEST)
         .header("Accept", "application/vnd.github+json")
         // GitHub requires a User-Agent. It names only the app.
-        .header("User-Agent", &format!("DriveCraft/{CURRENT}"))
+        .header("User-Agent", &format!("NimbusCraft/{CURRENT}"))
         .call()
         .context("no connection to GitHub")?;
     let status = resp.status().as_u16();
@@ -92,7 +92,7 @@ fn newer(body: &Value, current: &str) -> Option<Update> {
         version: version.to_string(),
         url: body["html_url"]
             .as_str()
-            .unwrap_or("https://github.com/fballiano/drivecraft/releases/latest")
+            .unwrap_or("https://github.com/cece46/nimbuscraft/releases/latest")
             .to_string(),
     })
 }
@@ -129,16 +129,19 @@ mod tests {
     fn package_managers_update_their_installs() {
         assert!(managed(Path::new("/x"), true), "Flatpak");
         assert!(managed(
-            Path::new(r"C:\Users\me\scoop\apps\drivecraft\0.9.0\DriveCraft.exe"),
+            Path::new(r"C:\Users\me\scoop\apps\nimbuscraft\0.9.0\NimbusCraft.exe"),
             false
         ));
-        assert!(managed(Path::new("/usr/lib/drivecraft/drivecraft"), false));
-        assert!(!managed(
-            Path::new(r"C:\Users\me\AppData\Local\Programs\DriveCraft\DriveCraft.exe"),
+        assert!(managed(
+            Path::new("/usr/lib/nimbuscraft/nimbuscraft"),
             false
         ));
         assert!(!managed(
-            Path::new("/home/me/Downloads/DriveCraft/drivecraft"),
+            Path::new(r"C:\Users\me\AppData\Local\Programs\NimbusCraft\NimbusCraft.exe"),
+            false
+        ));
+        assert!(!managed(
+            Path::new("/home/me/Downloads/NimbusCraft/nimbuscraft"),
             false
         ));
     }

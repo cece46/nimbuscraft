@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# The Flatpak of DriveCraft (packaging/flatpak/).
+# The Flatpak of NimbusCraft (packaging/flatpak/).
 #
 #   scripts/flatpak.sh sources        writes packaging/flatpak/cargo-sources.json
 #   scripts/flatpak.sh build          builds and installs the Flatpak of this checkout
@@ -13,7 +13,7 @@ set -euo pipefail
 
 root=$(cd "$(dirname "$0")/.." && pwd)
 cd "$root"
-app=io.github.fballiano.drivecraft
+app=io.github.cece46.nimbuscraft
 manifest="packaging/flatpak/$app.yml"
 # A fixed commit of flatpak-builder-tools, so the generator does not change
 # without a review.
@@ -62,7 +62,7 @@ start = text.index("      - type: dir\n")
 end = text.index("      - cargo-sources.json\n")
 git = (
     "      - type: git\n"
-    "        url: https://github.com/fballiano/drivecraft.git\n"
+    "        url: https://github.com/cece46/nimbuscraft.git\n"
     f"        tag: {tag}\n"
     f"        commit: {commit}\n"
 )

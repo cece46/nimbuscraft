@@ -1,13 +1,13 @@
 #!/usr/bin/env bash
-# Builds DriveCraft for one target and packages it with the bundled rclone.
+# Builds NimbusCraft for one target and packages it with the bundled rclone.
 #
 #   scripts/package.sh <target> <name> <version>
 #   scripts/package.sh aarch64-apple-darwin macos-arm64 0.1.0
 #
 # The result goes to dist/:
-#   macOS:   DriveCraft-<version>-<name>.zip (DriveCraft.app)
-#   Windows: DriveCraft-<version>-<name>.zip
-#   Linux:   DriveCraft-<version>-<name>.tar.gz (with share/ for the
+#   macOS:   NimbusCraft-<version>-<name>.zip (NimbusCraft.app)
+#   Windows: NimbusCraft-<version>-<name>.zip
+#   Linux:   NimbusCraft-<version>-<name>.tar.gz (with share/ for the
 #            desktop file, the AppStream metadata, and the icons)
 #
 # macOS signature: with MACOS_SIGN_IDENTITY (a certificate SHA-1 hash or
@@ -22,11 +22,11 @@ version=$3
 root=$(cd "$(dirname "$0")/.." && pwd)
 cd "$root"
 
-cargo build --release --locked -p drivecraft --target "$target"
+cargo build --release --locked -p nimbuscraft --target "$target"
 
 exe=""
 case "$target" in *windows*) exe=".exe" ;; esac
-bin="target/$target/release/drivecraft$exe"
+bin="target/$target/release/nimbuscraft$exe"
 
 # build.rs downloads rclone into its OUT_DIR, in a folder named after the
 # rclone version.
@@ -38,11 +38,11 @@ if [ -z "$rclone" ]; then
 fi
 
 # Spotlight skips a folder whose name ends in .noindex, so it does not
-# offer this build copy of DriveCraft.app next to the installed one.
+# offer this build copy of NimbusCraft.app next to the installed one.
 stage="target/package.noindex/$name"
 rm -rf "$stage"
 mkdir -p "$stage" dist
-package="DriveCraft-$version-$name"
+package="NimbusCraft-$version-$name"
 
 copy_licenses() {
     mkdir -p "$1"
@@ -54,12 +54,12 @@ copy_licenses() {
 
 case "$target" in
 *apple-darwin)
-    app="$stage/DriveCraft.app"
+    app="$stage/NimbusCraft.app"
     mkdir -p "$app/Contents/MacOS" "$app/Contents/Resources"
-    cp "$bin" "$app/Contents/MacOS/DriveCraft"
+    cp "$bin" "$app/Contents/MacOS/NimbusCraft"
     # Apple wants executables in Contents/MacOS, not in Resources.
     cp "$rclone" "$app/Contents/MacOS/rclone"
-    cp crates/app/assets/DriveCraft.icns "$app/Contents/Resources/DriveCraft.icns"
+    cp crates/app/assets/NimbusCraft.icns "$app/Contents/Resources/NimbusCraft.icns"
     copy_licenses "$app/Contents/Resources/licenses"
     # CFBundleShortVersionString takes only digits and dots.
     plain_version=$(echo "$version" | sed 's/[^0-9.].*//')
@@ -68,11 +68,11 @@ case "$target" in
 <!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
 <plist version="1.0">
 <dict>
-    <key>CFBundleName</key><string>DriveCraft</string>
-    <key>CFBundleDisplayName</key><string>DriveCraft</string>
-    <key>CFBundleIdentifier</key><string>io.github.fballiano.drivecraft</string>
-    <key>CFBundleExecutable</key><string>DriveCraft</string>
-    <key>CFBundleIconFile</key><string>DriveCraft</string>
+    <key>CFBundleName</key><string>NimbusCraft</string>
+    <key>CFBundleDisplayName</key><string>NimbusCraft</string>
+    <key>CFBundleIdentifier</key><string>io.github.cece46.nimbuscraft</string>
+    <key>CFBundleExecutable</key><string>NimbusCraft</string>
+    <key>CFBundleIconFile</key><string>NimbusCraft</string>
     <key>CFBundlePackageType</key><string>APPL</string>
     <key>CFBundleShortVersionString</key><string>${plain_version:-0.0.0}</string>
     <key>CFBundleVersion</key><string>${plain_version:-0.0.0}</string>
@@ -100,26 +100,26 @@ EOF
     ditto -c -k --norsrc --noextattr --keepParent "$app" "dist/$package.zip"
     ;;
 *windows*)
-    dir="$stage/DriveCraft"
+    dir="$stage/NimbusCraft"
     mkdir -p "$dir"
-    cp "$bin" "$dir/DriveCraft.exe"
+    cp "$bin" "$dir/NimbusCraft.exe"
     cp "$rclone" "$dir/rclone.exe"
     copy_licenses "$dir/licenses"
-    (cd "$stage" && 7z a -tzip "$root/dist/$package.zip" DriveCraft >/dev/null)
+    (cd "$stage" && 7z a -tzip "$root/dist/$package.zip" NimbusCraft >/dev/null)
     ;;
 *linux*)
-    dir="$stage/DriveCraft"
+    dir="$stage/NimbusCraft"
     mkdir -p "$dir"
-    cp "$bin" "$dir/drivecraft"
+    cp "$bin" "$dir/nimbuscraft"
     cp "$rclone" "$dir/rclone"
     copy_licenses "$dir/licenses"
     # The desktop file, the AppStream metadata, and the icons, in the
     # layout of /usr/share. The AUR package and the Flatpak use them.
     mkdir -p "$dir/share/applications" "$dir/share/metainfo"
-    cp packaging/linux/io.github.fballiano.drivecraft.desktop "$dir/share/applications/"
-    cp packaging/linux/io.github.fballiano.drivecraft.metainfo.xml "$dir/share/metainfo/"
+    cp packaging/linux/io.github.cece46.nimbuscraft.desktop "$dir/share/applications/"
+    cp packaging/linux/io.github.cece46.nimbuscraft.metainfo.xml "$dir/share/metainfo/"
     cp -R packaging/linux/icons "$dir/share/icons"
-    tar -C "$stage" -czf "dist/$package.tar.gz" DriveCraft
+    tar -C "$stage" -czf "dist/$package.tar.gz" NimbusCraft
     ;;
 *)
     echo "No package format for $target." >&2

@@ -13,7 +13,7 @@ pub enum SignInStep {
     Idle,
     /// rclone waits for the sign-in on the website, in the browser.
     Browser { account: Option<String> },
-    /// DriveCraft sends the password or the code to the provider.
+    /// NimbusCraft sends the password or the code to the provider.
     Working { account: Option<String> },
     /// The provider asks for a value, for example the code that it sent.
     Question {

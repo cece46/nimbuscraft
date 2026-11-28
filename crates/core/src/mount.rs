@@ -1,0 +1,164 @@
+//! The "on demand" mode: rclone mounts the account on its local folder.
+//!
+//! The folder shows all the files of the account, but a file downloads only
+//! when a program opens it. The VFS cache of rclone (`--vfs-cache-mode
+//! full`) keeps the opened files, up to `Account::cache_max_gb`. A change
+//! goes back to the cloud when the file closes.
+//!
+//! The mount runs inside the `rclone rcd` of the engine (`mount/mount`), so
+//! one rclone process owns the configuration file and its tokens. When rclone
+//! starts again, `Engine::ensure_mounts` mounts the accounts again.
+
+use std::fs;
+use std::path::{Path, PathBuf};
+use std::process::Command;
+
+use serde_json::{Value, json};
+
+use crate::settings::Account;
+
+/// The default size of the cache of one account, in GB.
+pub const DEFAULT_CACHE_GB: u64 = 10;
+
+/// The parameters of `mount/mount` for an account.
+pub fn mount_params(account: &Account) -> Value {
+    let gb = if account.cache_max_gb == 0 {
+        DEFAULT_CACHE_GB
+    } else {
+        account.cache_max_gb
+    };
+    json!({
+        "fs": account.remote_fs(),
+        "mountPoint": account.local_dir.to_string_lossy(),
+        "vfsOpt": {
+            "CacheMode": "full",
+            "CacheMaxSize": format!("{gb}G"),
+            // A file stays in the cache until the cache is full.
+            "CacheMaxAge": "8760h",
+            // Changes on the cloud show in the folder after one minute.
+            "DirCacheTime": "1m",
+            "PollInterval": "1m",
+        },
+        "mountOpt": {
+            "VolumeName": account.name,
+        },
+        // The vaults of the provider never show (`Provider::vaults`).
+        "_filter": {
+            "ExcludeRule": crate::providers::vaults(&account.provider)
+                .iter()
+                .map(|v| format!("/{v}/**"))
+                .collect::<Vec<_>>(),
+        },
+    })
+}
+
+/// The mount points in `mount/listmounts`.
+pub fn listed_mounts(v: &Value) -> Vec<PathBuf> {
+    v["mountPoints"]
+        .as_array()
+        .map(|a| {
+            a.iter()
+                .filter_map(|m| m["MountPoint"].as_str().map(PathBuf::from))
+                .collect()
+        })
+        .unwrap_or_default()
+}
+
+/// The number of changed files that wait to go to the cloud, from
+/// `vfs/stats`.
+pub fn pending_uploads(stats: &Value) -> u64 {
+    let cache = &stats["diskCache"];
+    cache["uploadsInProgress"].as_u64().unwrap_or(0) + cache["uploadsQueued"].as_u64().unwrap_or(0)
+}
+
+/// True when the system has a mount at `path` (Linux: `/proc/self/mountinfo`).
+/// After a crash of rclone, a FUSE mount can stay without its process: then
+/// each access to the folder fails with "Transport endpoint is not
+/// connected".
+pub fn is_mount_point(path: &Path) -> bool {
+    let Ok(text) = fs::read_to_string("/proc/self/mountinfo") else {
+        return false;
+    };
+    let target = path.to_string_lossy();
+    text.lines()
+        .filter_map(|l| l.split(' ').nth(4))
+        .any(|p| unescape_mountinfo(p) == target)
+}
+
+/// mountinfo writes a space as `\040`, a tab as `\011`, a new line as
+/// `\012`, and a backslash as `\134`.
+fn unescape_mountinfo(s: &str) -> String {
+    s.replace("\\040", " ")
+        .replace("\\011", "\t")
+        .replace("\\012", "\n")
+        .replace("\\134", "\\")
+}
+
+/// Removes a mount that a stopped rclone left (Linux only). The folder then
+/// shows its own content again: it is empty for a mount point of NimbusCraft.
+pub fn release_stale_mount(path: &Path) -> bool {
+    if !cfg!(target_os = "linux") || !is_mount_point(path) {
+        return false;
+    }
+    ["fusermount3", "fusermount"].iter().any(|tool| {
+        Command::new(tool)
+            .arg("-uz")
+            .arg(path)
+            .status()
+            .is_ok_and(|s| s.success())
+    })
+}
+
+/// True when a folder does not exist or is empty: rclone mounts only on an
+/// empty folder.
+pub fn is_empty_dir(path: &Path) -> bool {
+    fs::read_dir(path).map_or(true, |mut d| d.next().is_none())
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn mount_params_use_the_full_cache_and_the_size_of_the_account() {
+        let a = Account {
+            id: "pcloud".into(),
+            name: "pCloud".into(),
+            local_dir: PathBuf::from("/home/me/NimbusCraft/pCloud"),
+            cache_max_gb: 25,
+            ..Account::default()
+        };
+        let p = mount_params(&a);
+        assert_eq!(p["fs"], "pcloud:");
+        assert_eq!(p["mountPoint"], "/home/me/NimbusCraft/pCloud");
+        assert_eq!(p["vfsOpt"]["CacheMode"], "full");
+        assert_eq!(p["vfsOpt"]["CacheMaxSize"], "25G");
+        let default = mount_params(&Account {
+            cache_max_gb: 0,
+            ..a
+        });
+        assert_eq!(default["vfsOpt"]["CacheMaxSize"], "10G");
+        let pcloud = mount_params(&Account {
+            provider: "pcloud".into(),
+            ..Account::default()
+        });
+        assert_eq!(pcloud["_filter"]["ExcludeRule"][0], "/Crypto Folder/**");
+    }
+
+    #[test]
+    fn listed_mounts_and_pending_uploads_read_the_rclone_answers() {
+        let v = json!({ "mountPoints": [{ "Fs": "pcloud:", "MountPoint": "/m/p" }] });
+        assert_eq!(listed_mounts(&v), vec![PathBuf::from("/m/p")]);
+        assert!(listed_mounts(&json!({})).is_empty());
+        let stats = json!({ "diskCache": { "uploadsInProgress": 1, "uploadsQueued": 2 } });
+        assert_eq!(pending_uploads(&stats), 3);
+    }
+
+    #[test]
+    fn mountinfo_paths_are_unescaped() {
+        assert_eq!(
+            unescape_mountinfo("/home/me/NimbusCraft/iCloud\\040Drive"),
+            "/home/me/NimbusCraft/iCloud Drive"
+        );
+    }
+}

@@ -1,4 +1,4 @@
-//! Starts DriveCraft when the user signs in to the computer.
+//! Starts NimbusCraft when the user signs in to the computer.
 //!
 //! - macOS: a LaunchAgent in `~/Library/LaunchAgents`. It works from macOS 11,
 //!   and it can give the app an argument (SMAppService cannot).
@@ -7,7 +7,7 @@
 //! - Flatpak: the Background portal. The sandbox cannot write a desktop file
 //!   that starts the Flatpak.
 //!
-//! The login start gives the argument `--autostart`. Then DriveCraft starts
+//! The login start gives the argument `--autostart`. Then NimbusCraft starts
 //! in the tray, without its window.
 
 /// The argument of a start at login.
@@ -15,9 +15,9 @@ pub const ARG: &str = "--autostart";
 
 /// The name of the login item: the app ID on macOS and Linux.
 #[cfg(any(target_os = "macos", target_os = "linux"))]
-const APP_ID: &str = "io.github.fballiano.drivecraft";
+const APP_ID: &str = "io.github.cece46.nimbuscraft";
 
-/// True when this copy of DriveCraft can register itself. On macOS, only an
+/// True when this copy of NimbusCraft can register itself. On macOS, only an
 /// app bundle can (not `cargo run`).
 pub fn supported() -> bool {
     #[cfg(target_os = "macos")]
@@ -51,10 +51,10 @@ pub fn set(enabled: bool) -> Result<(), String> {
     }
 }
 
-/// The DriveCraft binary that the login start runs.
+/// The NimbusCraft binary that the login start runs.
 #[cfg(any(windows, target_os = "linux"))]
 fn exe() -> Result<std::path::PathBuf, String> {
-    std::env::current_exe().map_err(|e| format!("cannot find the DriveCraft binary: {e}"))
+    std::env::current_exe().map_err(|e| format!("cannot find the NimbusCraft binary: {e}"))
 }
 
 #[cfg(target_os = "macos")]
@@ -63,7 +63,7 @@ mod macos {
 
     use super::{APP_ID, ARG};
 
-    /// `DriveCraft.app`, from the binary in `DriveCraft.app/Contents/MacOS`.
+    /// `NimbusCraft.app`, from the binary in `NimbusCraft.app/Contents/MacOS`.
     pub fn bundle() -> Option<PathBuf> {
         let exe = std::env::current_exe().ok()?;
         exe.ancestors()
@@ -90,7 +90,7 @@ mod macos {
                 _ => Ok(()),
             };
         }
-        let bundle = bundle().ok_or("DriveCraft does not run from an app bundle")?;
+        let bundle = bundle().ok_or("NimbusCraft does not run from an app bundle")?;
         let text = plist(&bundle.to_string_lossy());
         // macOS tells the user about each new or changed login item, so
         // write the file only when it changes.
@@ -105,7 +105,7 @@ mod macos {
 
     /// `open` starts the bundle through Launch Services, like a click in the
     /// Finder, and gives it the argument. AssociatedBundleIdentifiers shows
-    /// the name and the icon of DriveCraft in System Settings, Login Items.
+    /// the name and the icon of NimbusCraft in System Settings, Login Items.
     pub fn plist(bundle: &str) -> String {
         format!(
             r#"<?xml version="1.0" encoding="UTF-8"?>
@@ -142,8 +142,8 @@ mod macos {
     mod tests {
         #[test]
         fn plist_escapes_the_bundle_path() {
-            let text = super::plist("/Applications/A & B/DriveCraft.app");
-            assert!(text.contains("<string>/Applications/A &amp; B/DriveCraft.app</string>"));
+            let text = super::plist("/Applications/A & B/NimbusCraft.app");
+            assert!(text.contains("<string>/Applications/A &amp; B/NimbusCraft.app</string>"));
             assert!(text.contains("<string>--autostart</string>"));
         }
     }
@@ -154,7 +154,7 @@ mod windows {
     use super::{ARG, exe};
 
     const RUN: &str = r"Software\Microsoft\Windows\CurrentVersion\Run";
-    const NAME: &str = "DriveCraft";
+    const NAME: &str = "NimbusCraft";
 
     pub fn set(enabled: bool) -> Result<(), String> {
         let key = windows_registry::CURRENT_USER
@@ -181,13 +181,13 @@ mod linux {
     use super::{APP_ID, ARG, exe};
 
     pub fn set(enabled: bool) -> Result<(), String> {
-        if drivecraft_core::flatpak::is_sandboxed() {
+        if nimbuscraft_core::flatpak::is_sandboxed() {
             return portal::set(enabled);
         }
         let home = std::env::var_os("HOME")
             .map(PathBuf::from)
             .ok_or("cannot find the home folder")?;
-        let dir = drivecraft_core::flatpak::host_config_dir(&home)
+        let dir = nimbuscraft_core::flatpak::host_config_dir(&home)
             .unwrap_or_else(|| home.join(".config"))
             .join("autostart");
         let path = dir.join(format!("{APP_ID}.desktop"));
@@ -211,7 +211,7 @@ mod linux {
         format!(
             "[Desktop Entry]\n\
              Type=Application\n\
-             Name=DriveCraft\n\
+             Name=NimbusCraft\n\
              Comment=Sync your cloud files with a folder\n\
              Exec={} {ARG}\n\
              Icon={APP_ID}\n\
@@ -268,10 +268,10 @@ mod linux {
             let mut options: HashMap<&str, Value> = HashMap::new();
             options.insert(
                 "reason",
-                Value::from("DriveCraft syncs your files after you sign in."),
+                Value::from("NimbusCraft syncs your files after you sign in."),
             );
             options.insert("autostart", Value::from(enabled));
-            options.insert("commandline", Value::from(vec!["drivecraft", ARG]));
+            options.insert("commandline", Value::from(vec!["nimbuscraft", ARG]));
             let _request: OwnedObjectPath = proxy
                 .call("RequestBackground", &("", options))
                 .map_err(|e| format!("the Background portal failed: {e}"))?;
@@ -285,8 +285,10 @@ mod linux {
 
         #[test]
         fn desktop_file_quotes_the_path() {
-            let text = desktop_file("/home/demo/Apps/Drive Craft/drivecraft");
-            assert!(text.contains("Exec=\"/home/demo/Apps/Drive Craft/drivecraft\" --autostart\n"));
+            let text = desktop_file("/home/demo/Apps/Drive Craft/nimbuscraft");
+            assert!(
+                text.contains("Exec=\"/home/demo/Apps/Drive Craft/nimbuscraft\" --autostart\n")
+            );
             assert_eq!(exec_quote("/a/100%/$x"), "\"/a/100%%/\\\\$x\"");
         }
     }

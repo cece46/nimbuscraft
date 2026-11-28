@@ -21,7 +21,7 @@ if [ ${#missing[@]} -eq 0 ]; then
     exit 0
 fi
 
-list=/etc/apt/drivecraft-mirrors.txt
+list=/etc/apt/nimbuscraft-mirrors.txt
 sudo tee "$list" >/dev/null <<'EOF'
 http://azure.archive.ubuntu.com/ubuntu/	priority:1
 http://mirrors.edge.kernel.org/ubuntu/	priority:2
