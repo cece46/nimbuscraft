@@ -405,6 +405,10 @@ struct Engine {
     vfs_log: Option<bool>,
     /// Where the next read of the rclone log starts.
     log_offset: u64,
+    /// The number of completed transfers in `core/stats` at the last check.
+    /// `core/transferred` runs only when it changes: at the DEBUG level,
+    /// rclone writes each answer into the log.
+    transfers_seen: Option<u64>,
     /// The names in the root of each mount at the last check. A deletion
     /// in the root leaves no path to find the account (`mount_of`).
     mount_roots: HashMap<String, HashSet<String>>,
@@ -507,6 +511,7 @@ impl Engine {
             mount_failed: HashMap::new(),
             mount_seen: None,
             vfs_log: None,
+            transfers_seen: None,
             mount_roots: HashMap::new(),
             log_offset: fs::metadata(Settings::log_file()).map_or(0, |m| m.len()),
             signing_in: None,
@@ -1543,6 +1548,7 @@ impl Engine {
                 }
                 self.mount_failed.clear();
                 self.vfs_log = None;
+                self.transfers_seen = None;
                 self.ensure_mounts();
             }
             Err(e) => self.emit.send(Event::Fatal(format!("{e:#}"))),
@@ -2339,6 +2345,14 @@ impl Engine {
             return;
         }
         self.report_vfs_ops();
+        let Ok(stats) = self.rc.call("core/stats", json!({ "short": true })) else {
+            return;
+        };
+        let done = stats["transfers"].as_u64().unwrap_or(0) + stats["errors"].as_u64().unwrap_or(0);
+        if self.transfers_seen == Some(done) && self.mount_seen.is_some() {
+            return;
+        }
+        self.transfers_seen = Some(done);
         let Ok(v) = self.rc.call("core/transferred", json!({})) else {
             return;
         };
