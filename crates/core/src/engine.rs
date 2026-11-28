@@ -89,6 +89,11 @@ pub enum Command {
         account: String,
         to: usize,
     },
+    /// Downloads and starts the installer of WinFsp (Windows only), which
+    /// the on demand mode needs. See `fuse.rs`.
+    InstallWinFsp,
+    #[doc(hidden)]
+    WinFspDone,
     /// Asks GitHub for a new version now (the About page).
     CheckUpdate,
     /// Installs this update now (`update::install`), or reports why not.
@@ -213,6 +218,14 @@ pub enum Event {
     /// NimbusCraft installed a newer release (`update::install`). It starts
     /// at the next start of the app.
     UpdateInstalled(crate::update::Update),
+    /// The state of WinFsp on Windows: `missing` when the on demand mode
+    /// cannot work, `installing` while its installer runs. `error` is the
+    /// reason of a failed install.
+    WinFsp {
+        missing: bool,
+        installing: bool,
+        error: Option<String>,
+    },
     /// A check found no newer release.
     UpToDate,
     /// A check or an install failed.
@@ -552,6 +565,14 @@ impl Engine {
             }
             self.save();
         }
+        crate::update::remove_old_files();
+        if cfg!(windows) {
+            self.emit.send(Event::WinFsp {
+                missing: crate::fuse::winfsp_missing(),
+                installing: false,
+                error: None,
+            });
+        }
         self.forget_stale_passwords();
         self.refresh_about_all();
         self.check_all_local_folders();
@@ -636,6 +657,31 @@ impl Engine {
                 if self.settings.move_account(&account, to) {
                     self.save();
                 }
+            }
+            Command::InstallWinFsp => {
+                self.emit.send(Event::WinFsp {
+                    missing: true,
+                    installing: true,
+                    error: None,
+                });
+                let emit = self.emit.clone();
+                let tx = self.self_tx.clone();
+                thread::spawn(move || {
+                    let error = crate::fuse::install_winfsp()
+                        .err()
+                        .map(|e| format!("{e:#}"));
+                    emit.send(Event::WinFsp {
+                        missing: crate::fuse::winfsp_missing(),
+                        installing: false,
+                        error,
+                    });
+                    let _ = tx.send(Command::WinFspDone);
+                });
+            }
+            Command::WinFspDone => {
+                // Mount at once, without the wait after a failed mount.
+                self.mount_failed.clear();
+                self.ensure_mounts();
             }
             Command::CheckUpdate => {
                 self.last_update_check = Some(Instant::now());

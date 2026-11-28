@@ -1317,8 +1317,51 @@ fn folders(app: &mut App, ui: &mut Ui, account: &Account) {
     }
 }
 
+/// On Windows, the on demand mode needs WinFsp. This card installs it.
+fn winfsp_card(app: &mut App, ui: &mut Ui) {
+    let Some((true, installing, error)) = app.winfsp.clone() else {
+        return;
+    };
+    card(ui, |ui| {
+        widgets::text_and_actions(
+            ui,
+            Align::Center,
+            |ui| {
+                let text = match &error {
+                    Some(e) => format!(
+                        "The installation did not work: {e}. Try again, or install WinFsp from https://winfsp.dev."
+                    ),
+                    None => "On demand needs WinFsp, a free file system driver for Windows. \
+                             NimbusCraft downloads the official installer and checks it. \
+                             Windows asks for administrator rights one time."
+                        .to_string(),
+                };
+                card_title(
+                    ui,
+                    icons::TRIANGLE_ALERT,
+                    "WinFsp is not installed",
+                    Some(&text),
+                );
+            },
+            |ui, ()| {
+                let label = if installing {
+                    "Installing WinFsp…".to_string()
+                } else {
+                    format!("{}  Install WinFsp", icons::DOWNLOAD)
+                };
+                if primary(ui, !installing, &label).clicked() {
+                    app.engine.send(Command::InstallWinFsp);
+                    app.winfsp = Some((true, true, None));
+                }
+            },
+        );
+    });
+    ui.add_space(14.0);
+}
+
 /// The Folders tab of an account on demand: there is nothing to select.
 fn on_demand_card(app: &mut App, ui: &mut Ui, account: &Account) {
+    winfsp_card(app, ui);
     card(ui, |ui| {
         widgets::text_and_actions(
             ui,
@@ -1565,6 +1608,9 @@ fn account_settings(app: &mut App, ui: &mut Ui, account: &Account) {
 
 /// Sync or on demand, and the cache size on demand.
 fn mode_card(app: &mut App, ui: &mut Ui, account: &Account) {
+    if account.is_on_demand() || app.mode_confirm.as_deref() == Some(account.id.as_str()) {
+        winfsp_card(app, ui);
+    }
     let id = account.id.clone();
     let busy = app.syncing.as_ref().is_some_and(|s| s.account == id);
     card(ui, |ui| {

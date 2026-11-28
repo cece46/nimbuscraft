@@ -3,6 +3,7 @@
 
 pub mod engine;
 pub mod flatpak;
+pub mod fuse;
 pub mod icloud;
 pub mod mount;
 pub mod other_clients;

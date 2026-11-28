@@ -255,6 +255,8 @@ struct App {
     quitting: bool,
     /// Starts NimbusCraft again after the exit (to use an installed update).
     restart: bool,
+    /// WinFsp on Windows (`Event::WinFsp`): missing, installing, error.
+    winfsp: Option<(bool, bool, Option<String>)>,
     /// The account that the user drags in the sidebar.
     dragging: Option<String>,
     /// The update that NimbusCraft installed (`Event::UpdateInstalled`).
@@ -398,6 +400,7 @@ impl App {
             quitting: false,
             restart: false,
             dragging: None,
+            winfsp: None,
             update_installed: None,
             update_state: UpdateState::Idle,
             window_visible: true,
@@ -608,6 +611,22 @@ impl App {
                     }
                 }
                 Event::UpToDate => self.update_state = UpdateState::UpToDate,
+                Event::WinFsp {
+                    missing,
+                    installing,
+                    error,
+                } => {
+                    if let Some(e) = &error {
+                        self.add_activity(EntryKind::Error, None, format!("WinFsp: {e}"));
+                    } else if !missing && !installing && self.winfsp.as_ref().is_some_and(|w| w.1) {
+                        self.add_activity(
+                            EntryKind::Success,
+                            None,
+                            "WinFsp is installed. The accounts on demand mount now.".into(),
+                        );
+                    }
+                    self.winfsp = Some((missing, installing, error));
+                }
                 Event::UpdateFailed(text) => {
                     self.add_activity(EntryKind::Error, None, text.clone());
                     self.update_state = UpdateState::Failed(text);
@@ -933,7 +952,29 @@ fn restart_after_exit() {
             .stderr(std::process::Stdio::null())
             .spawn();
     }
-    #[cfg(not(unix))]
+    #[cfg(windows)]
+    {
+        use std::os::windows::process::CommandExt;
+        const CREATE_NO_WINDOW: u32 = 0x0800_0000;
+        // PowerShell waits for this process, then starts the app again.
+        let exe = exe.display().to_string().replace('\'', "''");
+        let script = format!(
+            "Wait-Process -Id {} -ErrorAction SilentlyContinue; Start-Process -FilePath '{exe}'",
+            std::process::id()
+        );
+        let _ = std::process::Command::new("powershell")
+            .args([
+                "-NoProfile",
+                "-NonInteractive",
+                "-WindowStyle",
+                "Hidden",
+                "-Command",
+                &script,
+            ])
+            .creation_flags(CREATE_NO_WINDOW)
+            .spawn();
+    }
+    #[cfg(not(any(unix, windows)))]
     {
         let _ = exe;
     }

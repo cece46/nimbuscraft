@@ -10,16 +10,17 @@
 //! has no server: only GitHub sees the request, as for a visit to the
 //! release page.
 //!
-//! On Linux, NimbusCraft can also install the update itself (`install`,
-//! `Settings::auto_update`): it downloads the `tar.gz` of the release,
-//! checks its SHA-256 against the digest that GitHub gives, and replaces
-//! `nimbuscraft` and `rclone` in the install folder. The new version starts
-//! at the next start of the app.
+//! On Linux and Windows, NimbusCraft can also install the update itself
+//! (`install`, `Settings::auto_update`): it downloads the `tar.gz` (Linux)
+//! or the `zip` (Windows) of the release, checks its SHA-256 against the
+//! digest that GitHub gives, and replaces the app and rclone in the install
+//! folder. The new version starts at the next start of the app. Windows
+//! cannot replace a running program, but it can rename it: the old files
+//! become `*.old`, and `remove_old_files` deletes them at the next start.
 
 use std::fs;
 use std::io::Read;
 use std::path::{Path, PathBuf};
-use std::process::Command;
 use std::time::Duration;
 
 use sha2::{Digest, Sha256};
@@ -58,7 +59,42 @@ fn package_name() -> Option<&'static str> {
     match (std::env::consts::OS, std::env::consts::ARCH) {
         ("linux", "x86_64") => Some("linux-x64"),
         ("linux", "aarch64") => Some("linux-arm64"),
+        ("windows", "x86_64") => Some("windows-x64"),
+        ("windows", "aarch64") => Some("windows-arm64"),
         _ => None,
+    }
+}
+
+/// The file name of the package `name` of `version` in a release.
+fn package_file(version: &str, name: &str) -> String {
+    let ext = if name.starts_with("windows") {
+        "zip"
+    } else {
+        "tar.gz"
+    };
+    format!("NimbusCraft-{version}-{name}.{ext}")
+}
+
+/// The app and rclone in the install folder, rclone first.
+fn program_files() -> [&'static str; 2] {
+    if cfg!(windows) {
+        ["rclone.exe", "NimbusCraft.exe"]
+    } else {
+        ["rclone", "nimbuscraft"]
+    }
+}
+
+/// Deletes the `*.old` files that an update on Windows left in the install
+/// folder. They are free once the old app and its rclone have stopped.
+pub fn remove_old_files() {
+    let Some(dir) = std::env::current_exe()
+        .ok()
+        .and_then(|e| e.parent().map(Path::to_path_buf))
+    else {
+        return;
+    };
+    for name in program_files() {
+        let _ = fs::remove_file(dir.join(format!("{name}.old")));
     }
 }
 
@@ -139,7 +175,7 @@ pub fn install_dir() -> Option<PathBuf> {
     let probe = dir.join(".nimbuscraft-write-test");
     let writable = fs::write(&probe, b"").is_ok();
     let _ = fs::remove_file(&probe);
-    (writable && dir.join("rclone").is_file() && dir.join("nimbuscraft").is_file()).then_some(dir)
+    (writable && program_files().iter().all(|f| dir.join(f).is_file())).then_some(dir)
 }
 
 /// True when this install can install updates itself. The answer is
@@ -176,14 +212,18 @@ pub fn install(update: &Update, dir: &Path) -> Result<()> {
             .limit(512 * 1024 * 1024)
             .reader()
             .read_to_end(&mut data)?;
-        let sum = hex(&Sha256::digest(&data));
-        if !sum.eq_ignore_ascii_case(&package.sha256) {
+        if !sha256_hex(&data).eq_ignore_ascii_case(&package.sha256) {
             bail!("the download is damaged: its SHA-256 is not correct");
         }
-        let archive = work.join("package.tar.gz");
+        let archive = work.join(if cfg!(windows) {
+            "package.zip"
+        } else {
+            "package.tar.gz"
+        });
         fs::write(&archive, &data)?;
-        let ok = Command::new("tar")
-            .arg("-xzf")
+        // tar reads tar.gz and, on Windows 10 and later (bsdtar), zip.
+        let ok = crate::rclone::command(Path::new("tar"))
+            .arg("-xf")
             .arg(&archive)
             .arg("-C")
             .arg(&work)
@@ -194,15 +234,24 @@ pub fn install(update: &Update, dir: &Path) -> Result<()> {
             bail!("cannot extract the package");
         }
         let new = work.join("NimbusCraft");
-        for name in ["rclone", "nimbuscraft"] {
+        for name in program_files() {
             if !new.join(name).is_file() {
                 bail!("the package has no {name}");
             }
         }
-        // rename() replaces a file at once; a running program keeps the
-        // old file. rclone goes first: the old app works with a new rclone.
-        for name in ["rclone", "nimbuscraft"] {
-            fs::rename(new.join(name), dir.join(name))?;
+        // rclone goes first: the old app works with a new rclone.
+        for name in program_files() {
+            let target = dir.join(name);
+            if cfg!(windows) {
+                // A running program cannot be replaced, but it can be
+                // renamed. The *.old file goes at the next start.
+                let old = dir.join(format!("{name}.old"));
+                let _ = fs::remove_file(&old);
+                fs::rename(&target, &old)?;
+            }
+            // On Unix, rename() replaces the file at once; a running
+            // program keeps the old file.
+            fs::rename(new.join(name), &target)?;
         }
         Ok(())
     })();
@@ -210,8 +259,12 @@ pub fn install(update: &Update, dir: &Path) -> Result<()> {
     result
 }
 
-fn hex(bytes: &[u8]) -> String {
-    bytes.iter().map(|b| format!("{b:02x}")).collect()
+/// The SHA-256 of `data` in hexadecimal.
+pub fn sha256_hex(data: &[u8]) -> String {
+    Sha256::digest(data)
+        .iter()
+        .map(|b| format!("{b:02x}"))
+        .collect()
 }
 
 /// The release in `body` if it is newer than `current`, with the package
@@ -223,7 +276,7 @@ fn newer(body: &Value, current: &str, name: Option<&str>) -> Option<Update> {
         return None;
     }
     let package = name.and_then(|name| {
-        let file = format!("NimbusCraft-{version}-{name}.tar.gz");
+        let file = package_file(version, name);
         let asset = body["assets"]
             .as_array()?
             .iter()
@@ -281,6 +334,14 @@ mod tests {
         assert_eq!(
             newer(&body, "1.1.0", Some("macos-arm64")).unwrap().package,
             None
+        );
+        assert_eq!(
+            package_file("1.2.0", "windows-x64"),
+            "NimbusCraft-1.2.0-windows-x64.zip"
+        );
+        assert_eq!(
+            package_file("1.2.0", "linux-x64"),
+            "NimbusCraft-1.2.0-linux-x64.tar.gz"
         );
     }
 

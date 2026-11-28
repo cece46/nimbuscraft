@@ -91,6 +91,8 @@
           <li>Windows: the on demand mode mounts again. WinFsp needs a mount folder that does not exist yet.</li>
           <li>Windows shows full folder paths, not the Unix "~" notation.</li>
           <li>A clear message when WinFsp, macFUSE, FUSE-T, or FUSE 3 is missing.</li>
+          <li>Windows: an Install WinFsp button. NimbusCraft downloads the official installer, checks its SHA-256, and starts it.</li>
+          <li>Windows: NimbusCraft installs its updates itself, like on Linux.</li>
         </ul>
       </description>
     </release>

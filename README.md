@@ -53,8 +53,8 @@ more than ten years. NimbusCraft includes rclone, so you install nothing else.
   without a connection. On demand shows all the files and downloads a file
   when you open it, with a cache of a size that you select.
 - **Updates in one click.** The About page shows the version and an
-  **Update** button. On Linux, NimbusCraft installs a new version itself
-  (it checks the SHA-256 of the download first).
+  **Update** button. On Linux and Windows, NimbusCraft installs a new
+  version itself (it checks the SHA-256 of the download first).
 - **Your language.** English, French, Spanish, German, Simplified Chinese,
   and Korean (**Settings > Language**; by default, the language of the
   system). Chinese and Korean use a CJK font of the system, for example
@@ -92,7 +92,9 @@ build NimbusCraft from the source (see [Build and run](#build-and-run)).
   `fuse3` package).
 - **Windows:** start the installer, or extract the zip file and start
   `NimbusCraft.exe`. Keep `rclone.exe` in the same folder. The on demand mode
-  needs [WinFsp](https://winfsp.dev).
+  needs [WinFsp](https://winfsp.dev): NimbusCraft shows an **Install WinFsp**
+  button that downloads the official installer, checks it, and starts it
+  (Windows asks for administrator rights one time).
 - **macOS:** drag **NimbusCraft** into **Applications**. The app has only an
   ad-hoc signature: open it from **System Settings > Privacy & Security**
   with **Open Anyway**. The on demand mode needs
