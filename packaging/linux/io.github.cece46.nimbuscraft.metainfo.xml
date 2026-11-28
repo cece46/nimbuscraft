@@ -85,6 +85,14 @@
     <control>keyboard</control>
   </supports>
   <releases>
+    <release version="0.14.2" date="2026-11-28">
+      <description>
+        <ul>
+          <li>The sign-in form marks its password field in a clearer way in the code (no change for you).</li>
+          <li>The repository has a security policy, Dependabot, and code scanning.</li>
+        </ul>
+      </description>
+    </release>
     <release version="0.14.1" date="2026-11-28">
       <description>
         <ul>
