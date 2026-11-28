@@ -635,6 +635,10 @@ fn new_folders_card(app: &mut App, ui: &mut Ui, account: &Account, names: &[Stri
 
 /// A path for the UI, with "~" for the home folder.
 fn short_path(path: &Path) -> String {
+    // "~" is a Unix notation: Windows shows the full path.
+    if cfg!(windows) {
+        return path.display().to_string();
+    }
     match dirs_home().and_then(|h| {
         path.strip_prefix(h)
             .ok()
@@ -2015,10 +2019,13 @@ pub fn welcome(app: &mut App, ui: &mut Ui) {
 
 /// The page to add one more account.
 fn add_account(app: &mut App, ui: &mut Ui) {
+    let root = dirs_home()
+        .map(|h| short_path(&nimbuscraft_core::settings::accounts_root(&h)))
+        .unwrap_or_else(|| "NimbusCraft".into());
     page_header(
         ui,
         "Add account",
-        "Each account syncs to a folder of its own in ~/NimbusCraft.",
+        &format!("Each account has a folder of its own in {root}."),
         |_| {},
     );
     ScrollArea::vertical().auto_shrink(false).show(ui, |ui| {

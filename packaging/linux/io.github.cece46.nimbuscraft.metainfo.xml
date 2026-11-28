@@ -85,6 +85,15 @@
     <control>keyboard</control>
   </supports>
   <releases>
+    <release version="0.14.1" date="2026-11-28">
+      <description>
+        <ul>
+          <li>Windows: the on demand mode mounts again. WinFsp needs a mount folder that does not exist yet.</li>
+          <li>Windows shows full folder paths, not the Unix "~" notation.</li>
+          <li>A clear message when WinFsp, macFUSE, FUSE-T, or FUSE 3 is missing.</li>
+        </ul>
+      </description>
+    </release>
     <release version="0.14.0" date="2026-11-28">
       <description>
         <ul>

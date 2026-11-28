@@ -270,6 +270,45 @@ pub fn detach(path: &Path) {
     release_stale_mount(path);
 }
 
+/// Makes the mount point ready. On Windows, WinFsp needs a mount point
+/// that does not exist: it makes the folder itself, so an empty folder is
+/// removed first, and only its parent is made. On Linux and macOS, FUSE
+/// needs an existing, empty folder.
+pub fn prepare_mount_point(path: &Path) -> std::io::Result<()> {
+    if cfg!(windows) {
+        if path.is_dir() {
+            fs::remove_dir(path)?;
+        }
+        if let Some(parent) = path.parent() {
+            fs::create_dir_all(parent)?;
+        }
+        Ok(())
+    } else {
+        fs::create_dir_all(path)
+    }
+}
+
+/// A clear message when the system part of the mount is missing: WinFsp on
+/// Windows, macFUSE or FUSE-T on macOS, FUSE 3 on Linux.
+pub fn missing_fuse_hint(error: &str) -> Option<&'static str> {
+    let e = error.to_lowercase();
+    if e.contains("winfsp") || (cfg!(windows) && e.contains("cgofuse")) {
+        Some(
+            "On demand needs WinFsp on Windows. Install it from https://winfsp.dev, then restart NimbusCraft.",
+        )
+    } else if cfg!(target_os = "macos") && (e.contains("fuse") || e.contains("osxfuse")) {
+        Some(
+            "On demand needs macFUSE or FUSE-T on macOS. Install one of them, then restart NimbusCraft.",
+        )
+    } else if cfg!(target_os = "linux") && e.contains("fusermount") && e.contains("not found") {
+        Some(
+            "On demand needs FUSE 3 on Linux. Install the fuse3 package, then restart NimbusCraft.",
+        )
+    } else {
+        None
+    }
+}
+
 /// True when a folder does not exist or is empty: rclone mounts only on an
 /// empty folder.
 pub fn is_empty_dir(path: &Path) -> bool {

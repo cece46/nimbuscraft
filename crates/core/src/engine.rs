@@ -2557,8 +2557,14 @@ impl Engine {
                 a.local_dir.display()
             );
         }
-        fs::create_dir_all(&a.local_dir)?;
-        self.rc.call("mount/mount", mount::mount_params(a))?;
+        mount::prepare_mount_point(&a.local_dir)?;
+        if let Err(e) = self.rc.call("mount/mount", mount::mount_params(a)) {
+            let text = format!("{e:#}");
+            match mount::missing_fuse_hint(&text) {
+                Some(hint) => bail!("{hint}"),
+                None => return Err(e),
+            }
+        }
         Ok(())
     }
 
@@ -2671,7 +2677,10 @@ impl Engine {
                 format!("The local copy {} is in the Trash.", a.local_dir.display()),
             );
         }
-        fs::create_dir_all(&a.local_dir)?;
+        // `mount` prepares the folder (on Windows, WinFsp makes it).
+        if !cfg!(windows) {
+            fs::create_dir_all(&a.local_dir)?;
+        }
         if let Some(acc) = self.settings.account_mut(id) {
             acc.mode = Mode::OnDemand;
             acc.awaiting_selection = false;
